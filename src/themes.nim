@@ -1,18 +1,27 @@
-## The themes. Adding one is the best kind of PR: copy an entry, change everything.
-## Colors are (r, g, b). Labels should stay at 9 characters or fewer.
+## Themes: the .theme file format, its parser and validator, and the built-in set.
+##
+## Every built-in theme is a plain file in themes/ that is parsed and checked at compile
+## time, so a broken one fails the build. The same parser loads your own themes at run
+## time from ~/.config/boofetch/themes/NAME.theme (Windows: %APPDATA%\boofetch\themes),
+## or from any path given to --theme. The format is documented in docs/themes.md.
 
-import std/strutils
+import std/[os, strutils, parseutils, algorithm]
+from std/unicode import runeLen, validateUtf8
 
 type
   C* = tuple[r, g, b: int]
+  Figure* = enum                   # what haunts the left panel, each with its own animation
+    figSkull = "skull", figDrum = "drum", figGhost = "ghost", figTv = "tv", figEye = "eye",
+    figDemon = "demon"
   FieldId* = enum
     fUser, fHost, fOs, fKernel, fUptime, fPkgs, fWm, fShell, fTerm, fCpu,
     fGpu1, fGpu2, fGpu3, fDisplay, fMem, fDisk, fBattery, fTemp, fPulse
   Theme* = object
     name*, desc*: string
+    figure*: Figure
     sep*, heart*: string           # separator glyph, pulse glyph
     awake*, termNote*: string      # "4h 12m <awake>", "ghostty <termNote>"
-    labels*: array[FieldId, string] # keep them at 9 characters or fewer
+    labels*: array[FieldId, string] # at most 9 characters
     battery*: array[4, string]     # charging, discharging, full, otherwise
     fever*: array[3, string]       # < 50°C, < 75°C, hotter
     taglines*: seq[string]         # $SOULS and $USER are filled in
@@ -24,123 +33,331 @@ type
     flash*: C                      # lightning tint
     viscosity*: float32            # chance per step that settled fluid creeps sideways
 
-const Themes* = [
-  Theme(name: "blood", desc: "80s slasher. The original.",
-    sep: "†", heart: "♥", awake: "without sleep", termNote: "(it's terminal)",
-    labels: [fUser: "VICTIM", fHost: "VESSEL", fOs: "CULT", fKernel: "CURSE",
-      fUptime: "AWAKE", fPkgs: "SOULS", fWm: "DEMON", fShell: "HUSK",
-      fTerm: "TERMINAL", fCpu: "BRAIN", fGpu1: "EYE", fGpu2: "OTHER EYE",
-      fGpu3: "3RD EYE", fDisplay: "GAZE", fMem: "BLOOD", fDisk: "GRAVE",
-      fBattery: "LIFE", fTemp: "FEVER", fPulse: "PULSE"],
-    battery: ["feeding", "bleeding out", "gorged", "dormant"],
-    fever: ["cold as the grave", "feverish", "BURNING"],
-    taglines: @["THE CALL IS COMING FROM INSIDE THE KERNEL", "IT CAME FROM /dev/null",
-      "IN THE TERMINAL, NO ONE CAN HEAR YOU SEGFAULT", "THEY LIVE... IN /proc",
-      "EVERY ZOMBIE PROCESS WAS SOMEONE'S CHILD", "DON'T. RUN. AS. ROOT.",
-      "$SOULS SOULS CLAIMED. ONE MORE WON'T HURT.",
-      "WE'RE ALL OUT OF SWAP DOWN HERE, $USER", "SLEEP IS FOR THE UNPATCHED",
-      "HE WHO READS THE MAN PAGE SHALL NOT RETURN"],
-    titleTop: (236, 30, 42), titleBot: (104, 0, 10), wet: (255, 80, 80),
-    fresh: (196, 10, 26), dry: (70, 2, 9), boneTop: (94, 56, 56), boneBot: (30, 12, 14),
-    boneRim: (150, 92, 90), eyeLo: (110, 0, 14), eyeHi: (255, 18, 24),
-    label: (168, 14, 28), sepC: (80, 10, 16), value: (206, 178, 178), hot: (240, 40, 50),
-    flash: (210, 160, 156), viscosity: 0.4),
+  Loaded* = object
+    theme*: Theme
+    path*: string                  # "" for a built-in
+    errors*, warnings*: seq[string]
 
-  Theme(name: "slime", desc: "Toxic waste, zombies, things in drums.",
-    sep: "☣", heart: "☢", awake: "since the outbreak", termNote: "(no cure)",
-    labels: [fUser: "PATIENT 0", fHost: "HOST", fOs: "STRAIN", fKernel: "MUTATION",
-      fUptime: "INCUBATED", fPkgs: "INFECTED", fWm: "HIVE MIND", fShell: "CARRIER",
-      fTerm: "TERMINAL", fCpu: "BRAAAINS", fGpu1: "EYEBALL", fGpu2: "SPARE EYE",
-      fGpu3: "3RD EYE", fDisplay: "STARE", fMem: "OOZE", fDisk: "SPILL",
-      fBattery: "ROT", fTemp: "GLOW", fPulse: "GROANS"],
-    battery: ["regenerating", "rotting", "fully reanimated", "undead"],
-    fever: ["dormant", "glowing", "MELTDOWN"],
-    taglines: @["THEY'RE COMING TO COMPILE YOU", "BRAAAINS... AND ALSO RAM",
-      "THE OUTBREAK STARTED IN node_modules", "$SOULS INFECTED. NO CURE IN THE REPOS.",
-      "DON'T GET BITTEN BY A DANGLING POINTER", "AIM FOR THE HEAD: kill -9",
-      "DO NOT OPEN THE DRUM, $USER"],
-    titleTop: (160, 255, 70), titleBot: (20, 90, 10), wet: (220, 255, 150),
-    fresh: (110, 220, 30), dry: (26, 64, 8), boneTop: (72, 82, 58), boneBot: (18, 24, 14),
-    boneRim: (130, 150, 100), eyeLo: (40, 110, 0), eyeHi: (190, 255, 60),
-    label: (90, 200, 40), sepC: (34, 76, 16), value: (196, 214, 184), hot: (160, 255, 70),
-    flash: (220, 255, 200), viscosity: 0.22),
+const
+  LabelMax* = 9
+  LabelKeys: array[FieldId, string] = ["user", "host", "os", "kernel", "uptime",
+    "packages", "wm", "shell", "terminal", "cpu", "gpu", "gpu2", "gpu3", "display",
+    "memory", "disk", "battery", "temperature", "pulse"]
+  BatteryKeys = ["charging", "discharging", "full", "idle"]
+  FeverKeys = ["cold", "warm", "hot"]
+  ColorKeys = ["title-top", "title-bottom", "wet", "fluid", "fluid-dry", "bone-top",
+    "bone-bottom", "bone-rim", "eye-dim", "eye-bright", "label", "separator", "value",
+    "hot", "flash"]
+  TextKeys = ["description", "figure", "separator", "heart", "awake", "terminal-note"]
 
-  Theme(name: "ectoplasm", desc: "Haunted house. Pale things that flow.",
-    sep: "✧", heart: "♡", awake: "haunting this place", termNote: "(beyond the veil)",
-    labels: [fUser: "MEDIUM", fHost: "MANOR", fOs: "SPIRIT", fKernel: "HEX",
-      fUptime: "HAUNTING", fPkgs: "GHOSTS", fWm: "PRESENCE", fShell: "SHROUD",
-      fTerm: "TERMINAL", fCpu: "PSYCHE", fGpu1: "VISION", fGpu2: "2ND SIGHT",
-      fGpu3: "3RD EYE", fDisplay: "MIRROR", fMem: "ECTOPLASM", fDisk: "CRYPT",
-      fBattery: "AURA", fTemp: "CHILL", fPulse: "HEARTBEAT"],
-    battery: ["manifesting", "fading", "fully possessed", "lingering"],
-    fever: ["icy presence", "lukewarm spirit", "HELLISH"],
-    taglines: @["THERE'S A GHOST IN YOUR SHELL", "I SEE DEAD PROCESSES",
-      "SOMETHING IS WRITING TO YOUR TTY. IT ISN'T YOU.", "DON'T LOOK BEHIND THE CURSOR",
-      "THIS HOUSE HAS $SOULS GHOSTS. ALL OF THEM NEED UPDATES.",
-      "THE CHILL YOU FEEL IS JUST THE FAN, $USER. PROBABLY."],
-    titleTop: (214, 250, 255), titleBot: (40, 110, 160), wet: (240, 255, 255),
-    fresh: (140, 236, 255), dry: (28, 58, 90), boneTop: (72, 82, 100), boneBot: (16, 20, 32),
-    boneRim: (140, 160, 190), eyeLo: (60, 160, 200), eyeHi: (220, 255, 255),
-    label: (96, 186, 226), sepC: (30, 62, 84), value: (204, 218, 228), hot: (170, 240, 255),
-    flash: (230, 245, 255), viscosity: 0.75),
+proc allKeys(): seq[string] =
+  for k in TextKeys: result.add k
+  for k in LabelKeys: result.add "label." & k
+  for k in BatteryKeys: result.add "battery." & k
+  for k in FeverKeys: result.add "fever." & k
+  for k in ColorKeys: result.add "color." & k
+  result.add "viscosity"
+  result.add "tagline"
 
-  Theme(name: "vhs", desc: "Video nasty. Neon, tape hiss, banned in 14 distros.",
-    sep: "▶", heart: "●", awake: "and still rolling", termNote: "(rated X)",
-    labels: [fUser: "STARRING", fHost: "FILMED ON", fOs: "STUDIO", fKernel: "CUT",
-      fUptime: "RUNTIME", fPkgs: "CAST", fWm: "VFX", fShell: "SCRIPT",
-      fTerm: "TERMINAL", fCpu: "SYNTH", fGpu1: "SCREEN", fGpu2: "SCREEN 2",
-      fGpu3: "SCREEN 3", fDisplay: "FORMAT", fMem: "TAPE", fDisk: "ARCHIVE",
-      fBattery: "POWER", fTemp: "HEAT", fPulse: "TRACKING"],
-    battery: ["rewinding", "playing", "fully rewound", "paused"],
-    fever: ["cool", "overheating VCR", "TAPE MELTING"],
-    taglines: @["BE KIND. REWIND YOUR GIT HISTORY.", "UNRATED DIRECTOR'S CUT, NOW WITH MORE SEGFAULTS",
-      "BANNED IN 14 DISTROS", "STRAIGHT TO VHS SINCE 1987",
-      "TRACKING... TRACKING... PERMISSION DENIED", "A $USER PRODUCTION",
-      "$SOULS EXTRAS. NONE OF THEM GOT PAID."],
-    titleTop: (255, 90, 210), titleBot: (90, 20, 170), wet: (120, 240, 255),
-    fresh: (255, 40, 170), dry: (60, 10, 72), boneTop: (82, 52, 104), boneBot: (20, 10, 34),
-    boneRim: (150, 110, 190), eyeLo: (20, 120, 170), eyeHi: (90, 250, 255),
-    label: (224, 56, 176), sepC: (84, 30, 116), value: (212, 192, 232), hot: (80, 236, 255),
-    flash: (255, 220, 255), viscosity: 0.5),
+proc color(th: var Theme; key: string): var C =
+  case key
+  of "title-top": return th.titleTop
+  of "title-bottom": return th.titleBot
+  of "wet": return th.wet
+  of "fluid": return th.fresh
+  of "fluid-dry": return th.dry
+  of "bone-top": return th.boneTop
+  of "bone-bottom": return th.boneBot
+  of "bone-rim": return th.boneRim
+  of "eye-dim": return th.eyeLo
+  of "eye-bright": return th.eyeHi
+  of "label": return th.label
+  of "separator": return th.sepC
+  of "value": return th.value
+  of "hot": return th.hot
+  else: return th.flash
 
-  Theme(name: "eldritch", desc: "Cosmic horror. Purple ichor, too many eyes.",
-    sep: "◉", heart: "◈", awake: "of dreaming", termNote: "(it's terminal)",
-    labels: [fUser: "CULTIST", fHost: "SHRINE", fOs: "FAITH", fKernel: "SIGIL",
-      fUptime: "DREAMING", fPkgs: "TOMES", fWm: "OLD GOD", fShell: "VESSEL",
-      fTerm: "TERMINAL", fCpu: "MIND", fGpu1: "EYE", fGpu2: "MANY EYES",
-      fGpu3: "MORE EYES", fDisplay: "ABYSS", fMem: "ICHOR", fDisk: "THE DEEP",
-      fBattery: "SANITY", fTemp: "FERVOR", fPulse: "CHANT"],
-    battery: ["returning", "slipping", "intact (for now)", "suspended"],
-    fever: ["cold stars", "fevered dreams", "THE STARS ARE RIGHT"],
-    taglines: @["THAT IS NOT DEAD WHICH CAN ETERNAL IDLE", "THE KERNEL DREAMS. DO NOT WAKE IT.",
-      "$SOULS TOMES. NONE OF THEM IS THE MAN PAGE YOU NEED.", "IA! IA! sudo pacman -Syu!",
-      "YOUR SANITY CHECK FAILED", "IT HAS SEEN YOUR DOTFILES, $USER"],
-    titleTop: (196, 150, 255), titleBot: (50, 10, 110), wet: (230, 210, 255),
-    fresh: (150, 60, 255), dry: (30, 8, 60), boneTop: (64, 52, 84), boneBot: (14, 10, 26),
-    boneRim: (130, 110, 170), eyeLo: (120, 160, 20), eyeHi: (230, 255, 90),
-    label: (146, 84, 236), sepC: (52, 26, 92), value: (204, 192, 224), hot: (220, 255, 110),
-    flash: (240, 230, 255), viscosity: 0.35),
+proc hex(c: C): string = "#" & toHex(c.r, 2).toLowerAscii & toHex(c.g, 2).toLowerAscii &
+                         toHex(c.b, 2).toLowerAscii
 
-  Theme(name: "inferno", desc: "Hellfire. Lava that cools as it pools.",
-    sep: "♨", heart: "♥", awake: "in the fire", termNote: "(it's terminal)",
-    labels: [fUser: "SINNER", fHost: "PIT", fOs: "CIRCLE", fKernel: "PACT",
-      fUptime: "BURNING", fPkgs: "DAMNED", fWm: "OVERLORD", fShell: "TORMENT",
-      fTerm: "TERMINAL", fCpu: "FURNACE", fGpu1: "EYE", fGpu2: "OTHER EYE",
-      fGpu3: "3RD EYE", fDisplay: "GLARE", fMem: "MAGMA", fDisk: "ASHES",
-      fBattery: "SOUL", fTemp: "HEAT", fPulse: "PULSE"],
-    battery: ["stoking", "smoldering", "ablaze", "embers"],
-    fever: ["lukewarm (hell is disappointed)", "toasty", "HELLFIRE"],
-    taglines: @["THE ROAD TO PROD IS PAVED WITH GOOD INTENTIONS",
-      "ABANDON ALL HOPE, YE WHO git push --force", "$SOULS DAMNED. THE PIT HAS ROOM.",
-      "IT'S NOT A BUG. IT'S ETERNAL PUNISHMENT.", "HELL IS OTHER PEOPLE'S CODE",
-      "YOUR SEAT IS WARM, $USER"],
-    titleTop: (255, 224, 96), titleBot: (190, 30, 0), wet: (255, 250, 200),
-    fresh: (255, 168, 36), dry: (80, 8, 0), boneTop: (72, 46, 36), boneBot: (20, 10, 8),
-    boneRim: (150, 96, 60), eyeLo: (160, 40, 0), eyeHi: (255, 230, 80),
-    label: (240, 110, 20), sepC: (100, 30, 0), value: (232, 204, 172), hot: (255, 204, 60),
-    flash: (255, 240, 200), viscosity: 0.3)]
+proc luma(c: C): float = (0.2126 * float(c.r) + 0.7152 * float(c.g) + 0.0722 * float(c.b)) / 255
 
-proc findTheme*(name: string): int =
-  for i, t in Themes:
-    if t.name == name.toLowerAscii: return i
+proc validName*(name: string): bool =
+  name.len in 1 .. 32 and name[0] in {'a'..'z', '0'..'9'} and
+    name.allCharsInSet({'a'..'z', '0'..'9', '-', '_'})
+
+# ───────────────────────────── parsing ────────────────────────────────
+
+type Entry = tuple[key, val: string; line: int]
+
+proc entries(text: string; origin: string; errors: var seq[string]): seq[Entry] =
+  ## "key = value" lines. A line starting with # is a comment; a # after the = is part of
+  ## the value (colors are #rrggbb). Surrounding quotes are optional.
+  var text = text
+  if text.startsWith("\xEF\xBB\xBF"): text = text[3 .. ^1]    # a BOM from Notepad
+  if validateUtf8(text) >= 0:
+    errors.add origin & ": not UTF-8 text"
+    return
+  var n = 0
+  for raw in text.splitLines:
+    inc n
+    let ln = raw.strip
+    if ln.len == 0 or ln[0] == '#': continue
+    let eq = ln.find('=')
+    if eq < 0:
+      errors.add origin & ":" & $n & ": expected 'key = value', got '" & ln & "'"
+      continue
+    var val = ln[eq + 1 .. ^1].strip
+    if val.len >= 2 and val[0] == val[^1] and val[0] in {'"', '\''}: val = val[1 .. ^2]
+    result.add (ln[0 ..< eq].strip.toLowerAscii, val, n)
+
+proc extendsOf(es: seq[Entry]): Entry =
+  for e in es:
+    if e.key == "extends": return e
+
+proc apply(es: seq[Entry]; origin, name: string; base: Theme; hasBase: bool;
+           errors, warnings: var seq[string]): Theme =
+  var th = base
+  th.name = name
+  if hasBase: th.desc = "a variant of " & base.name
+  var seen: seq[string]
+  var newTaglines = false
+  let known = allKeys()
+  template err(e: Entry; msg: string) = errors.add origin & ":" & $e.line & ": " & msg
+
+  for e in es:
+    if e.key == "extends": continue
+    if e.key notin known:
+      e.err "unknown key '" & e.key & "' (every key is listed in docs/themes.md)"
+      continue
+    if e.key != "tagline":
+      if e.key in seen: (e.err "'" & e.key & "' is set twice"; continue)
+      seen.add e.key
+    if e.val.len == 0: (e.err "'" & e.key & "' is empty"; continue)
+    let dot = e.key.find('.')
+    let group = if dot < 0: e.key else: e.key[0 ..< dot]
+    let sub = if dot < 0: "" else: e.key[dot + 1 .. ^1]
+    case group
+    of "description": th.desc = e.val
+    of "figure":
+      var ok = false
+      for fig in Figure:
+        if $fig == e.val.toLowerAscii: (th.figure = fig; ok = true)
+      if not ok:
+        var names: seq[string]
+        for fig in Figure: names.add $fig
+        e.err "no figure called '" & e.val & "'; pick one of " & names.join(", ")
+    of "separator", "heart":
+      if e.val.runeLen != 1: (e.err "'" & e.key & "' must be a single character"; continue)
+      if group == "heart": th.heart = e.val else: th.sep = e.val
+    of "awake": th.awake = e.val
+    of "terminal-note": th.termNote = e.val
+    of "label":
+      if e.val.runeLen > LabelMax:
+        e.err "label '" & e.val & "' is " & $e.val.runeLen & " characters; " & $LabelMax &
+              " is the most that fits"
+        continue
+      for id, k in LabelKeys:
+        if k == sub: th.labels[id] = e.val
+    of "battery": th.battery[BatteryKeys.find(sub)] = e.val
+    of "fever": th.fever[FeverKeys.find(sub)] = e.val
+    of "tagline":
+      if not newTaglines: (th.taglines = @[]; newTaglines = true)
+      th.taglines.add e.val
+      if e.val.runeLen > 64:
+        warnings.add origin & ":" & $e.line & ": tagline is " & $e.val.runeLen &
+                     " characters; narrow terminals cut it off after about 60"
+      var i = e.val.find('$')
+      while i >= 0:
+        var word: string
+        discard parseWhile(e.val, word, {'A'..'Z'}, i + 1)
+        if word notin ["SOULS", "USER"]:
+          warnings.add origin & ":" & $e.line & ": '$" & word &
+                       "' isn't filled in; only $SOULS and $USER are"
+        i = e.val.find('$', i + 1)
+    of "color":
+      let v = e.val
+      var c: int
+      if v.len != 7 or v[0] != '#' or parseHex(v, c, 1) != 6:
+        e.err "color '" & v & "' should look like #a80e1c"
+        continue
+      th.color(sub) = (c shr 16 and 255, c shr 8 and 255, c and 255)
+    of "viscosity":
+      var f: float
+      if parseFloat(e.val, f) != e.val.len or f < 0 or f > 1:
+        e.err "viscosity must be a number from 0 (tar) to 1 (water), got '" & e.val & "'"
+        continue
+      th.viscosity = float32(f)
+    else: discard
+
+  if not hasBase:
+    var missing: seq[string]
+    for k in known:
+      if k != "tagline" and k notin seen: missing.add k
+    if not newTaglines: missing.add "tagline (at least one)"
+    if missing.len > 0:
+      errors.add origin & ": missing " & missing.join(", ") & ". Set " &
+                 (if missing.len == 1: "it" else: "them") &
+                 ", or add 'extends = blood' to borrow what's missing from a theme"
+  if errors.len == 0:
+    if luma(th.value) < 0.35:
+      warnings.add origin & ": color.value " & hex(th.value) &
+                   " is dark; the system info may be hard to read on a black terminal"
+    if luma(th.label) < 0.15:
+      warnings.add origin & ": color.label " & hex(th.label) & " is very dark"
+    if luma(th.dry) > luma(th.fresh):
+      warnings.add origin & ": color.fluid-dry is brighter than color.fluid; " &
+                   "dried fluid usually darkens"
+  th
+
+proc themeName(path: string): string = path.splitFile.name.toLowerAscii
+
+# ───────────────────────────── built-in themes ────────────────────────
+
+proc upDir(path: string): string =
+  ## parentDir without os: when cross-compiling for Windows, os rewrites paths with
+  ## backslashes, which the build machine (Linux or macOS) can't open.
+  path[0 ..< max(path.rfind('/'), path.rfind('\\'))]
+
+const ThemeDir = currentSourcePath().upDir.upDir & "/themes"
+
+proc builtinFiles(): seq[string] {.compileTime.} =
+  for kind, p in walkDir(ThemeDir, relative = true):
+    if p.endsWith(".theme"): result.add ThemeDir & "/" & p
+  result.sort
+  # blood is the default and always comes first
+  for i, p in result:
+    if themeName(p) == "blood": (result.delete(i); result.insert(p, 0); break)
+
+proc loadBuiltin(name: string; depth: int): Loaded {.compileTime.} =
+  let path = ThemeDir & "/" & name & ".theme"
+  if depth > 8 or path notin builtinFiles():
+    result.errors.add "themes/" & name & ".theme: no such built-in theme"
+    return
+  let origin = "themes/" & name & ".theme"
+  let es = entries(readFile(path), origin, result.errors)
+  let ext = extendsOf(es)
+  var base: Loaded
+  if ext.val.len > 0:
+    base = loadBuiltin(ext.val, depth + 1)
+    result.errors.add base.errors
+  result.theme = apply(es, origin, name, base.theme, ext.val.len > 0, result.errors,
+                       result.warnings)
+
+const Builtins*: seq[Theme] = static:
+  var all: seq[Theme]
+  for p in builtinFiles():
+    let name = themeName(p)
+    doAssert validName(name), "themes/" & name & ".theme: name the file in lowercase a-z, 0-9, - or _"
+    let l = loadBuiltin(name, 0)
+    doAssert l.errors.len == 0, "\n  " & l.errors.join("\n  ")
+    doAssert l.warnings.len == 0, "\n  " & l.warnings.join("\n  ")
+    all.add l.theme
+  doAssert all.len > 0 and all[0].name == "blood", "themes/blood.theme is missing"
+  all
+
+# ───────────────────────────── your themes ────────────────────────────
+
+proc userThemeDir*(): string =
+  ## ~/.config/boofetch/themes, or %APPDATA%\boofetch\themes on Windows.
+  getConfigDir() / "boofetch" / "themes"
+
+proc isPath*(spec: string): bool =
+  spec.endsWith(".theme") or '/' in spec or '\\' in spec
+
+proc builtinIndex*(name: string): int =
+  for i, t in Builtins:
+    if t.name == name: return i
   -1
+
+proc loadTheme*(spec: string; chain: seq[string] = @[]; skipUser = false): Loaded =
+  ## A theme by name (yours first, then the built-ins) or by path.
+  var path: string
+  let name = if isPath(spec): themeName(spec) else: spec.toLowerAscii
+  if name in chain and not skipUser:
+    result.errors.add "'extends' goes around in a circle: " & (chain & name).join(" → ")
+    return
+  if isPath(spec):
+    path = spec
+  else:
+    let mine = userThemeDir() / name & ".theme"
+    if not skipUser and fileExists(mine):
+      path = mine
+    else:
+      let i = builtinIndex(name)
+      if i < 0:
+        result.errors.add "no theme called '" & spec & "' (see boofetch --themes)"
+      else:
+        result.theme = Builtins[i]
+      return
+  result.path = path
+  if not validName(name):
+    result.errors.add path & ": name the file in lowercase a-z, 0-9, - or _ (like toxic-sludge.theme)"
+    return
+  let text = try: readFile(path)
+             except IOError, OSError:
+               result.errors.add path & ": can't read it (" & getCurrentExceptionMsg() & ")"
+               return
+  let es = entries(text, path, result.errors)
+  let ext = extendsOf(es)
+  var base: Loaded
+  if ext.val.len > 0:
+    # a theme may extend the built-in it shadows: blood.theme with "extends = blood"
+    base = loadTheme(ext.val.toLowerAscii, chain & name, skipUser = ext.val.toLowerAscii == name)
+    if base.errors.len > 0:
+      result.errors.add path & ":" & $ext.line & ": can't extend '" & ext.val & "', because:"
+      result.errors.add base.errors
+  result.theme = apply(es, path, name, base.theme, ext.val.len > 0, result.errors,
+                       result.warnings)
+
+proc userThemes*(): seq[string] =
+  ## Paths of the .theme files in your theme folder.
+  for kind, p in walkDir(userThemeDir()):
+    if kind in {pcFile, pcLinkToFile} and p.endsWith(".theme"): result.add p
+  result.sort
+
+# ───────────────────────────── writing one ────────────────────────────
+
+proc toThemeFile*(th: Theme; header: string): string =
+  ## A complete, commented theme file. Parsing it gives back the same theme.
+  var s = header
+  template kv(k, v: string) =
+    s.add k.alignLeft(20); s.add "= "; s.add v; s.add '\n'
+  template note(t: string) = (s.add '\n'; s.add "# "; s.add t; s.add '\n')
+  kv "description", th.desc
+  var figs: seq[string]
+  for fig in Figure: figs.add $fig
+  note "what haunts the left side, each with its own animation: " & figs.join(", ")
+  kv "figure", $th.figure
+  note "one character each: between label and value, and next to the heartbeat"
+  kv "separator", th.sep
+  kv "heart", th.heart
+  note "UPTIME reads \"4h 12m <awake>\"; TERMINAL reads \"ghostty <terminal-note>\""
+  kv "awake", th.awake
+  kv "terminal-note", th.termNote
+  note "the labels, " & $LabelMax & " characters at most"
+  for id, k in LabelKeys: kv "label." & k, th.labels[id]
+  note "after the battery percentage: plugged in, on battery, full, anything else"
+  for i, k in BatteryKeys: kv "battery." & k, th.battery[i]
+  note "after the CPU temperature (Linux only): under 50°C, under 75°C, hotter"
+  for i, k in FeverKeys: kv "fever." & k, th.fever[i]
+  note "the line at the bottom; one is picked at random. $SOULS = package count, $USER = you"
+  for t in th.taglines: kv "tagline", t
+  var c = th
+  note "colors, #rrggbb. The dripping title fades from top to bottom; 'wet' is the shine"
+  s.add "# on fresh fluid and drip tips"
+  s.add '\n'
+  for k in ["title-top", "title-bottom", "wet"]: kv "color." & k, hex(c.color(k))
+  note "the fluid as it falls, and once it has fully dried"
+  for k in ["fluid", "fluid-dry"]: kv "color." & k, hex(c.color(k))
+  note "the skull fades from top to bottom; the rim is its lit edge. Keep it dark."
+  for k in ["bone-top", "bone-bottom", "bone-rim"]: kv "color." & k, hex(c.color(k))
+  note "the eyes pulse between these"
+  for k in ["eye-dim", "eye-bright"]: kv "color." & k, hex(c.color(k))
+  note "the readout: labels, the separator glyph, values, and highlights (user@host, bar ends)"
+  for k in ["label", "separator", "value", "hot"]: kv "color." & k, hex(c.color(k))
+  note "what lightning tints everything toward"
+  kv "color.flash", hex(c.flash)
+  note "how runny the fluid is: 0 is tar, 1 is water"
+  kv "viscosity", formatFloat(float(th.viscosity), ffDecimal, 2)
+  s

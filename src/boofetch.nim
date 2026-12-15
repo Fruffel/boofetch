@@ -4,12 +4,12 @@
 ## from /proc, /sys and a few small files. Each frame is built in one reused buffer,
 ## lines that did not change are skipped, and the result goes out in one write().
 ##
-## The left panel is a small falling-sand fluid sim: something (blood, slime,
-## ectoplasm, ...) rains on a skull, weeps from its sockets and pools at the bottom.
-## After the intro it keeps going quietly until you press a key.
+## The left panel is a small falling-sand fluid sim around a figure that each theme picks
+## (a skull, a leaking drum, a ghost, a TV, an eye, a demon; see figures.nim): something
+## pours, drips and pools there. After the intro it keeps going quietly until a key.
 
 import std/[os, strutils, monotimes, times, math]
-from std/unicode import runeLenAt, Rune, add
+from std/unicode import runeLenAt, runeLen, Rune, add
 from std/terminal import terminalWidth, terminalHeight
 import themes, sysinfo, term
 
@@ -137,6 +137,8 @@ const
   cFluid = 4'u8    # free-flowing particle
   cDrip = 5'u8     # stalactite hanging from a surface
   cGlyph = 6'u8    # title letter
+  cDark = 7'u8     # darker body: bands, rims, lids
+  cScreen = 8'u8   # a TV screen: static
 
 type
   Drip = object
@@ -150,13 +152,13 @@ type
   Canvas = object
     w, h: int
     cell, age, stain, stamp: seq[uint8]
-    floor: bool
+    floor, stainable: bool
     viscosity, emitRate: float32
     drips: seq[Drip]
     streams: seq[Stream]
 
 proc newCanvas(w, h: int; floor: bool; viscosity: float32): Canvas =
-  Canvas(w: w, h: h, floor: floor, viscosity: viscosity, emitRate: 0.4,
+  Canvas(w: w, h: h, floor: floor, viscosity: viscosity, emitRate: 0.4, stainable: true,
          cell: newSeq[uint8](w * h), age: newSeq[uint8](w * h),
          stain: newSeq[uint8](w * h), stamp: newSeq[uint8](w * h))
 
@@ -183,7 +185,8 @@ proc stepSand(c: var Canvas; tick: uint8) =
       if y == c.h - 1 and not c.floor:
         c.cell[a] = cEmpty; c.age[a] = 0
         continue
-      if y + 1 < c.h and c.cell[a + c.w] == cBone and c.stain[a + c.w] == 0 and chance(0.15):
+      if c.stainable and y + 1 < c.h and c.cell[a + c.w] in {cBone, cDark} and
+         c.stain[a + c.w] == 0 and chance(0.15):
         c.stain[a + c.w] = 1                     # it soaks into what it touches
       if c.free(x, y + 1): c.move(a, a + c.w, tick); continue
       let d = if chance(0.5): 1 else: -1
@@ -214,9 +217,9 @@ proc stepDrips(c: var Canvas) =
           d.emitting = true; d.emitY = y
           break
         c.cell[i] = cDrip; c.age[i] = 0
-      of cBone:
-        if c.stain[i] == 0: c.stain[i] = 1
-      of cDrip, cVoid, cGlyph: discard
+      of cBone, cDark:
+        if c.stainable and c.stain[i] == 0: c.stain[i] = 1
+      of cDrip, cVoid, cGlyph, cScreen: discard
       else:
         d.done = true
         break
@@ -238,19 +241,6 @@ proc age(c: var Canvas; rate: int) =
     if c.stain[i] > 0 and c.stain[i] < 200: inc c.stain[i]
 
 # ───────────────────────────── art ────────────────────────────────────
-
-const
-  SkullW = 24
-  SkullH = 26
-  # left half of the skull; the right half is mirrored.  # bone, v void, e eye
-  SkullHalf = [
-    "........####", ".....#######", "...#########", "..##########",
-    ".###########", ".###########", "############", "############",
-    "###vvvvv####", "##vvvvvvv###", "##vvvevvv###", "##vvvevvv###",
-    "##vvvvvvv###", "###vvvvv####", ".#########vv", ".########vvv",
-    "..#######vvv", "..#########v", "...#########", "....########",
-    "....#v#v#v##", "....vvvvvvvv", ".....#v#v#v#", ".....#######",
-    "......######", "........####"]
 
 proc glyph(ch: char): seq[string] =
   ## A chunky 7-row pixel font, two-pixel strokes. Unknown characters become spaces.
@@ -306,25 +296,46 @@ proc titleWidth(text: string): int =
 const
   TitleRows = 7
   BodyRows = 17
-  SkullCols = 30
-  SkullX = 3
-  SkullY = 4
   Scramble = ["▓", "▒", "░", "╳", "#", "%", "&", "@", "$", "?", "!", "§", "Ж", "Ψ", "†"]
   # rows of the ECG trace, 0 = top: baseline 2, P bump, QRS spike, T wave
   Ecg = [2, 2, 1, 1, 2, 2, 2, 3, 0, 0, 3, 2, 2, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2]
 
 type
+  Spout = object             # a point that pours fluid, during the intro and while idle
+    x, y, jitter, start, stop: int
+    rate, idleRate: float32
+    follow: bool             # moves with the figure (the ghost bobs)
+  SparkKind = enum skEmber, skBubble, skPop, skWisp
+  Spark = object             # a particle drawn over empty space: no physics, no collisions
+    x, y, vx, vy, life, span: float32
+    kind: SparkKind
+
   Scene = object
     th: Theme
-    title, skull: Canvas
+    title, fig: Canvas
     fields: seq[Field]
     tagline, titleText: string
     bpm, valMax, frame, lines: int
     time, eyePhase: float
-    showSkull, showTitle, idle, done: bool
+    showFig, showTitle, idle, done: bool
     flash, k: float32         # k: timeline scale (short intros reveal faster)
     glitchRow, glitchPos, glitchLeft: int
     lastHash: seq[uint64]
+    # the figure
+    ox, oy, artH, tearAt: int
+    stamped: seq[int32]
+    spouts: seq[Spout]
+    sparks: seq[Spark]
+    glow: seq[uint32]
+    bob, hem: int                                      # ghost
+    fadeT: float32
+    lookX, lookY, lookTX, lookTY, blink, blinkT: float32  # eye
+    lookAt: float
+    tips: array[5, (int, int)]
+    trackY: float32                                    # tv
+    faceLeft, shiftRow, shiftBy, shiftLeft: int
+
+include figures
 
 proc newScene(th: Theme; titleText: string; fields: seq[Field]; user: string;
               souls, bpm, width, frames: int): Scene =
@@ -333,12 +344,12 @@ proc newScene(th: Theme; titleText: string; fields: seq[Field]; user: string;
   result.fields = fields
   result.bpm = bpm
   result.glitchRow = -1
-  result.showSkull = width >= 82
+  result.showFig = width >= 82
   result.showTitle = width >= titleWidth(titleText) + 4
   result.k = clamp(float32(frames) / 84'f32, 0.2'f32, 1'f32)
   result.lines = (if result.showTitle: TitleRows + 1 else: 2) + max(BodyRows, fields.len) + 2
   result.lastHash = newSeq[uint64](result.lines)
-  let infoCol = 2 + (if result.showSkull: SkullCols + 2 else: 0)
+  let infoCol = 2 + (if result.showFig: FigCols + 2 else: 0)
   result.valMax = max(12, width - infoCol - 13)
   result.tagline = th.taglines[rndi(th.taglines.len)].replace("$SOULS", $souls)
                                                     .replace("$USER", user.toUpperAscii)
@@ -353,24 +364,8 @@ proc newScene(th: Theme; titleText: string; fields: seq[Field]; user: string;
         if g[y][x] == '#': result.title.cell[(y + 1) * result.title.w + x0 + x] = cGlyph
     x0 += g[0].len + 1
 
-  # skull: sand box with a floor
-  result.skull = newCanvas(SkullCols, BodyRows * 2, floor = true, th.viscosity)
-  for r, half in SkullHalf:
-    for col in 0 ..< SkullW:
-      let ch = if col < 12: half[col] else: half[SkullW - 1 - col]
-      let t = case ch
-        of '#': cBone
-        of 'v': cVoid
-        of 'e': cEye
-        else: cEmpty
-      if t != cEmpty: result.skull.cell[(SkullY + r) * SkullCols + SkullX + col] = t
-  let k = result.k
-  for (x, s, len) in [(SkullX + 12, 4, 34), (SkullX + 7, 10, 28), (SkullX + 17, 16, 30)]:
-    result.skull.streams.add Stream(x: x, start: int(float32(s) * k),
-                                    stop: int(float32(s + len) * k))
-  for ex in [SkullX + 5, SkullX + SkullW - 1 - 5]:  # tears from both sockets
-    result.skull.drips.add Drip(x: ex, y0: SkullY + 14, maxLen: 99, tear: true,
-                                head: float32(SkullY + 14), speed: 0)
+  result.blinkT = -1
+  result.setupFigure()
 
 proc revealY(s: Scene; x: int): float32 =
   float32(s.frame) * 0.75'f32 / s.k - float32(hsh(x * 7) and 3) + 1
@@ -406,26 +401,7 @@ proc update(s: var Scene; dt: float) =
     s.title.stepSand(uint8((f * 2) mod 250 + 1))
     if not s.idle or f mod 8 == 0: s.title.age(2)
 
-  if s.showSkull:
-    var c = addr s.skull
-    for st in c.streams:
-      if f >= st.start and f < st.stop and chance(0.85): c[].put(st.x + rndi(2), 0)
-    if s.idle and chance(0.05):                     # drip... drip... from the ceiling
-      c[].put(c.streams[rndi(c.streams.len)].x, 0)
-    if f == int(14 * s.k):
-      for d in c.drips.mitems: d.speed = 0.06
-    c.emitRate = if s.idle: 0.08 else: 0.4
-    c[].stepDrips()
-    for sub in 0 .. (if s.idle: 0 else: 1): c[].stepSand(uint8((f * 2 + sub) mod 250 + 1))
-    if not s.idle or f mod 8 == 0: c[].age(3)
-    # the floor drinks, so the pool never fills the frame
-    var pool = 0
-    for x in 0 ..< c.w:
-      if c.cell[(c.h - 4) * c.w + x] == cFluid: inc pool
-    if pool > c.w div 2:
-      for x in 0 ..< c.w:
-        let i = (c.h - 1) * c.w + x
-        if c.cell[i] == cFluid and chance(0.3): c.cell[i] = cEmpty
+  if s.showFig: s.updateFigure(float32(dt))
 
   # lightning: twice in the intro, then now and then
   if f == int(26 * s.k) or f == int(54 * s.k): s.flash = 1
@@ -445,9 +421,10 @@ proc fluidCol(s: Scene; age: uint8; i: int): uint32 {.inline.} =
   let v = float32(hsh(i) - 16) / 160'f32
   mixc(s.th.fresh, s.th.dry, float32(age) / 255'f32 + v)
 
-proc pixel(s: Scene; c: Canvas; x, y: int): uint32 =
+proc pixel(s: Scene; c: Canvas; x, y: int; isFig: bool): uint32 =
   let i = y * c.w + x
   let th = s.th
+  if isFig and s.glow[i] != NoColor and c.cell[i] in {cEmpty, cFluid}: return s.glow[i]
   case c.cell[i]
   of cEmpty, cVoid: NoColor
   of cFluid:
@@ -465,23 +442,23 @@ proc pixel(s: Scene; c: Canvas; x, y: int): uint32 =
     var col = mixc(th.titleTop, th.titleBot, float32(y - 1) / 6'f32)
     if float32(y) > ry - 1.5: col = col.toward(0.45, th.wet)                      # wet front
     col.toward(s.flash * 0.55, th.flash)
-  of cBone:
+  of cBone, cDark:
     if c.stain[i] > 0: return s.fluidCol(uint8(min(255, int(c.stain[i]) + 30)), i)
-    var col = mixc(th.boneTop, th.boneBot, float32(y - SkullY) / float32(SkullH))
-    if x == 0 or c.cell[i - 1] in {cEmpty, cFluid}: col = col.toward(0.3, th.boneRim)
-    elif x == c.w - 1 or c.cell[i + 1] in {cEmpty, cFluid}: col = col.toward(0.4, (6, 2, 2))
     let fade = clamp(float32(s.frame) / (12'f32 * s.k), 0'f32, 1'f32)
-    col = mixc((0, 0, 0), col.toC, fade)
-    col.toward(s.flash * 0.5, th.flash)
+    mixc((0, 0, 0), s.bodyCol(c, x, y, i).toC, fade).toward(s.flash * 0.5, th.flash)
   of cEye:
-    let p = 0.5'f32 + 0.5'f32 * sin(float32(s.eyePhase))
-    mixc(th.eyeLo, th.eyeHi, p).toward(s.flash, (255, 255, 255))
+    s.eyeCol(x, y, i).toward(s.flash, (255, 255, 255))
+  of cScreen:
+    s.screenCol(x, y, i).toward(s.flash * 0.5, th.flash)
   else: NoColor
 
-proc putCanvasRow(s: Scene; c: Canvas; row: int) =
+proc putCanvasRow(s: Scene; c: Canvas; row: int; isFig = false; shift = 0) =
+  ## One terminal row: two pixel rows as half blocks. `shift` slides it sideways (VHS tracking).
   for x in 0 ..< c.w:
-    let top = s.pixel(c, x, row * 2)
-    let bot = if row * 2 + 1 < c.h: s.pixel(c, x, row * 2 + 1) else: NoColor
+    let sx = x - shift
+    let inside = sx >= 0 and sx < c.w
+    let top = if inside: s.pixel(c, sx, row * 2, isFig) else: NoColor
+    let bot = if inside and row * 2 + 1 < c.h: s.pixel(c, sx, row * 2 + 1, isFig) else: NoColor
     if top == NoColor and bot == NoColor:
       bgDef(); buf.add ' '
     elif bot == NoColor:
@@ -516,7 +493,7 @@ proc putField(s: Scene; f: Field; row: int) =
   if t < 0: return
   fg(if t < 1.5: rgb(th.wet) else: rgb(th.label))     # labels flash as they appear
   buf.add "\e[1m"; buf.add f.label; buf.add "\e[22m"
-  for _ in f.label.len .. 9: buf.add ' '
+  for _ in f.label.runeLen .. LabelMax: buf.add ' '
   fg(rgb(th.sepC)); buf.add th.sep; buf.add ' '
   let shown = int(t * 4)
   let valCol = rgb(if f.hot: th.hot else: th.value)
@@ -591,10 +568,12 @@ proc compose(s: var Scene; first: bool) =
   let off = (body - s.fields.len) div 2
   for r in 0 ..< body:
     let m = beginLine(pad)
-    if s.showSkull:
-      if r < BodyRows: s.putCanvasRow(s.skull, r)
+    if s.showFig:
+      if r < BodyRows:
+        let torn = s.shiftLeft > 0 and r >= s.shiftRow and r < s.shiftRow + 3
+        s.putCanvasRow(s.fig, r, isFig = true, shift = if torn: s.shiftBy else: 0)
       else:
-        for _ in 0 ..< SkullCols: buf.add ' '
+        for _ in 0 ..< FigCols: buf.add ' '
       buf.add "  "
     let fi = r - off
     if fi >= 0 and fi < s.fields.len: s.putField(s.fields[fi], fi)
@@ -629,36 +608,110 @@ proc configPath(): string =
 
 proc usage() =
   var names: seq[string]
-  for t in Themes: names.add t.name
+  for t in Builtins: names.add t.name
   echo "boofetch " & Version & " — system info, served cursed\n\n" &
-    "  -t, --theme NAME    " & names.join(", ") & ", or random\n" &
-    "      --themes        show every theme\n" &
+    "  -t, --theme NAME    " & names.join(", ") & ", one of yours, random,\n" &
+    "                      or a path to a .theme file\n" &
+    "      --themes        show every theme, yours included\n" &
     "      --title TEXT    what bleeds at the top (default BOOFETCH)\n" &
     "  -d, --duration SEC  length of the intro (default 2.8)\n" &
     "  -1, --once          stop after the intro instead of idling until a key\n" &
     "  -s, --static        no animation, just the final frame (automatic when piped)\n" &
     "  -h, --help          this\n" &
     "  -v, --version       version\n\n" &
+    "Make your own:\n" &
+    "      --new-theme NAME     write a full copy of the current theme (-t) to your\n" &
+    "                           theme folder as NAME, ready to edit\n" &
+    "      --check-theme FILE   check theme files (or names) for mistakes\n" &
+    "      --themes-dir         print your theme folder\n\n" &
     "Config: " & configPath() & "  (theme = slime, title = ..., duration = 2, idle = false)\n" &
+    "Themes: " & (userThemeDir() / "NAME.theme") & "   (format: docs/themes.md)\n" &
     "Env:    BOOFETCH_THEME"
 
-proc showThemes(current: int) =
-  for i, th in Themes:
-    buf.add (if i == current: "▸ " else: "  ")
-    for n in 0 .. 7:
-      fg(mixc((0, 0, 0), th.fresh, 0.15 + float32(n) / 8).toward(
-        max(0'f32, float32(n) - 5) / 4, th.wet))
-      buf.add "██"
-    curFg = -2
-    fg(rgb(th.hot)); buf.add "\e[1m  "; buf.add th.name.alignLeft(11); buf.add "\e[22m"
-    fg(rgb(th.value)); buf.add th.desc.alignLeft(53)
-    fg(rgb(th.label)); buf.add "\e[1m"; buf.add th.labels[fUser]; buf.add "\e[22m "
-    fg(rgb(th.sepC)); buf.add th.sep; buf.add ' '
-    fg(rgb(th.label)); buf.add th.labels[fMem]
-    buf.add "\e[0m\n"
-    curFg = -1; curBg = -1
-  buf.add "\nset one with:  boofetch -t NAME   or   echo 'theme = NAME' > " & configPath() & "\n"
+proc padTo(s: string; n: int): string =
+  result = s
+  for _ in s.runeLen ..< n: result.add ' '
+
+proc red(s: string): string = "\e[38;2;240;40;50m" & s & "\e[0m"
+proc dim(s: string): string = "\e[38;2;140;120;120m" & s & "\e[0m"
+
+proc themeRow(th: Theme; current: bool; tag: string) =
+  buf.add (if current: "▸ " else: "  ")
+  for n in 0 .. 7:
+    fg(mixc((0, 0, 0), th.fresh, 0.15 + float32(n) / 8).toward(
+      max(0'f32, float32(n) - 5) / 4, th.wet))
+    buf.add "██"
+  curFg = -2
+  fg(rgb(th.hot)); buf.add "\e[1m  "; buf.add th.name.padTo(15); buf.add "\e[22m"
+  fg(rgb(th.value)); buf.add (th.desc & tag).padTo(53)
+  fg(rgb(th.label)); buf.add "\e[1m"; buf.add th.labels[fUser]; buf.add "\e[22m "
+  fg(rgb(th.sepC)); buf.add th.sep; buf.add ' '
+  fg(rgb(th.label)); buf.add th.labels[fMem]
+  buf.add "\e[0m\n"
+  curFg = -1; curBg = -1
+
+proc showThemes(current: string) =
+  var shadowed: seq[string]
+  let mine = userThemes()
+  for p in mine: shadowed.add p.splitFile.name.toLowerAscii
+  for th in Builtins:
+    if th.name notin shadowed: themeRow(th, th.name == current, "")
+  if mine.len > 0:
+    buf.add "\n  " & dim("yours, from " & userThemeDir()) & "\n"
+  for p in mine:
+    let l = loadTheme(p)
+    let name = p.splitFile.name.toLowerAscii
+    if l.errors.len > 0:
+      buf.add "  " & red("✗ " & name.padTo(15)) & "   " & dim(l.errors[^1]) & "\n"
+    else:
+      themeRow(l.theme, name == current, if builtinIndex(name) >= 0: " (replaces built-in)" else: "")
+  buf.add "\nuse one:   boofetch -t NAME     or put   theme = NAME   in " & configPath() & "\n"
+  buf.add "make one:  boofetch -t " & (if current.len > 0: current else: "blood") &
+          " --new-theme my-theme\n"
   flushBuf()
+
+proc checkThemes(specs: seq[string]): int =
+  ## Prints what's wrong with each theme; returns how many had errors.
+  for spec in specs:
+    let l = loadTheme(spec)
+    let shown = if l.path.len > 0: l.path else: spec
+    if l.errors.len == 0:
+      echo "\e[38;2;90;200;90m✓\e[0m ", shown, (if l.path.len == 0: dim("  (built-in)") else: "")
+    else:
+      echo red("✗ " & shown)
+      inc result
+    for e in l.errors: echo "  ", red("error"), "    ", e
+    for w in l.warnings: echo "  ", "\e[38;2;230;180;60mwarning\e[0m  ", w
+
+proc newTheme(name, base: string) =
+  let name = name.toLowerAscii
+  if not validName(name):
+    stderr.writeLine "boofetch: call it something like toxic-sludge: lowercase a-z, 0-9, - or _"
+    quit(2)
+  let l = loadTheme(base)
+  if l.errors.len > 0:
+    for e in l.errors: stderr.writeLine "boofetch: ", e
+    quit(1)
+  let path = userThemeDir() / name & ".theme"
+  if fileExists(path):
+    stderr.writeLine "boofetch: ", path, " already exists; not touching it"
+    quit(1)
+  var th = l.theme
+  th.name = name
+  if th.desc.len == 0 or th.desc.startsWith("a variant of"): th.desc = "a variant of " & l.theme.name
+  let header = "# " & name & ": a boofetch theme. It started as a copy of '" & l.theme.name & "'.\n" &
+    "# Change anything. Or delete the lines you don't care about and add\n" &
+    "#   extends = " & l.theme.name & "\n" &
+    "# to borrow them instead. Every key: https://github.com/Fruffel/boofetch/blob/main/docs/themes.md\n" &
+    "#\n# try it:   boofetch -t " & name & "\n# check it: boofetch --check-theme " & name & "\n\n"
+  try:
+    createDir(userThemeDir())
+    writeFile(path, toThemeFile(th, header))
+  except IOError, OSError:
+    stderr.writeLine "boofetch: can't write ", path, ": ", getCurrentExceptionMsg()
+    quit(1)
+  echo "† wrote ", path
+  echo dim("  edit it, then:  boofetch -t " & name)
 
 proc main() =
   var
@@ -668,6 +721,9 @@ proc main() =
     themeName = "blood"
     title = "BOOFETCH"
     listThemes = false
+    newName = ""
+    checks: seq[string]
+    checking = false
 
   termInit()
   animate = stdoutIsTty()
@@ -699,20 +755,35 @@ proc main() =
     of "-t", "--theme": themeName = arg()
     of "--title": title = arg()
     of "--themes": listThemes = true
+    of "--new-theme": newName = arg()
+    of "--check-theme": checking = true; checks.add arg()
+    of "--themes-dir": echo userThemeDir(); quit(0)
     of "-d", "--duration": secs = max(0.3, parseNum(arg()))
     of "-h", "--help": usage(); quit(0)
     of "-v", "--version": echo "boofetch ", Version; quit(0)
-    else: usage(); quit(2)
+    else:
+      if checking and not paramStr(i).startsWith("-"): checks.add paramStr(i)
+      else: (usage(); quit(2))
     inc i
+
+  if checking: quit(if checkThemes(checks) > 0: 1 else: 0)
+  if newName.len > 0: (newTheme(newName, themeName); quit(0))
 
   var stackAddr: int
   rngState = uint32(getMonoTime().ticks and 0x7FFF_FFFF) xor uint32(cast[uint](addr stackAddr) shr 4) or 1
-  var ti = if themeName.toLowerAscii == "random": rndi(Themes.len) else: findTheme(themeName)
-  if ti < 0:
-    stderr.writeLine "boofetch: no theme called '" & themeName & "' (try --themes)"
-    ti = 0
-  if listThemes: (showThemes(ti); termRestore(); return)
-  let th = Themes[ti]
+  if themeName.toLowerAscii == "random":
+    var pool: seq[string]
+    for t in Builtins: pool.add t.name
+    for p in userThemes():
+      if loadTheme(p).errors.len == 0: pool.add p     # a broken one would just fall back to blood
+    themeName = pool[rndi(pool.len)]
+  var loaded = loadTheme(themeName)
+  if loaded.errors.len > 0:
+    for e in loaded.errors: stderr.writeLine "boofetch: ", e
+    if not listThemes: stderr.writeLine "boofetch: using blood instead"
+    loaded = Loaded(theme: Builtins[0])
+  if listThemes: (showThemes(loaded.theme.name); termRestore(); return)
+  let th = loaded.theme
   title = title.toUpperAscii
   if title.len == 0: title = "BOOFETCH"
 

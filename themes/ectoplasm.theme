@@ -1,0 +1,85 @@
+# ectoplasm: a built-in boofetch theme. Format: docs/themes.md
+
+description         = Haunted house. Pale things that flow.
+
+# what haunts the left side, each with its own animation: skull, drum, ghost, tv, eye, demon
+figure              = ghost
+
+# one character each: between label and value, and next to the heartbeat
+separator           = ✧
+heart               = ♡
+
+# UPTIME reads "4h 12m <awake>"; TERMINAL reads "ghostty <terminal-note>"
+awake               = haunting this place
+terminal-note       = (beyond the veil)
+
+# the labels, 9 characters at most
+label.user          = MEDIUM
+label.host          = MANOR
+label.os            = SPIRIT
+label.kernel        = HEX
+label.uptime        = HAUNTING
+label.packages      = GHOSTS
+label.wm            = PRESENCE
+label.shell         = SHROUD
+label.terminal      = TERMINAL
+label.cpu           = PSYCHE
+label.gpu           = VISION
+label.gpu2          = 2ND SIGHT
+label.gpu3          = 3RD EYE
+label.display       = MIRROR
+label.memory        = ECTOPLASM
+label.disk          = CRYPT
+label.battery       = AURA
+label.temperature   = CHILL
+label.pulse         = HEARTBEAT
+
+# after the battery percentage: plugged in, on battery, full, anything else
+battery.charging    = manifesting
+battery.discharging = fading
+battery.full        = fully possessed
+battery.idle        = lingering
+
+# after the CPU temperature (Linux only): under 50°C, under 75°C, hotter
+fever.cold          = icy presence
+fever.warm          = lukewarm spirit
+fever.hot           = HELLISH
+
+# the line at the bottom; one is picked at random. $SOULS = package count, $USER = you
+tagline             = THERE'S A GHOST IN YOUR SHELL
+tagline             = I SEE DEAD PROCESSES
+tagline             = SOMETHING IS WRITING TO YOUR TTY. IT ISN'T YOU.
+tagline             = DON'T LOOK BEHIND THE CURSOR
+tagline             = THIS HOUSE HAS $SOULS GHOSTS. ALL OF THEM NEED UPDATES.
+tagline             = THE CHILL YOU FEEL IS JUST THE FAN, $USER. PROBABLY.
+
+# colors, #rrggbb. The dripping title fades from top to bottom; 'wet' is the shine
+# on fresh fluid and drip tips
+color.title-top     = #d6faff
+color.title-bottom  = #286ea0
+color.wet           = #f0ffff
+
+# the fluid as it falls, and once it has fully dried
+color.fluid         = #8cecff
+color.fluid-dry     = #1c3a5a
+
+# the skull fades from top to bottom; the rim is its lit edge. Keep it dark.
+color.bone-top      = #b4c8dc
+color.bone-bottom   = #22324a
+color.bone-rim      = #e6f4ff
+
+# the eyes pulse between these
+color.eye-dim       = #3ca0c8
+color.eye-bright    = #dcffff
+
+# the readout: labels, the separator glyph, values, and highlights (user@host, bar ends)
+color.label         = #60bae2
+color.separator     = #1e3e54
+color.value         = #ccdae4
+color.hot           = #aaf0ff
+
+# what lightning tints everything toward
+color.flash         = #e6f5ff
+
+# how runny the fluid is: 0 is tar, 1 is water
+viscosity           = 0.75

@@ -108,24 +108,49 @@ frame in your scrollback with your prompt under it.
 <img src="assets/themes.png" alt="all six themes side by side" width="860">
 </div>
 
-| theme | vibe | labels you'll meet |
-|---|---|---|
-| `blood` | 80s slasher. The original. | VICTIM · SOULS · DEMON · TERMINAL *(it's terminal)* |
-| `slime` | Toxic waste, zombies, things in drums. Sticky. | PATIENT 0 · BRAAAINS · ROT *rotting* |
-| `ectoplasm` | Haunted house. Pale things that run. | MEDIUM · ECTOPLASM · AURA *fading* |
-| `vhs` | Video nasty. Neon, tape hiss, banned in 14 distros. | STARRING · TAPE · TRACKING |
-| `eldritch` | Cosmic horror. Purple ichor, too many eyes. | CULTIST · MANY EYES · SANITY *slipping* |
-| `inferno` | Hellfire. Lava cools as it pools. | SINNER · MAGMA · HEAT *HELLFIRE* |
+| theme | what haunts it | vibe | labels you'll meet |
+|---|---|---|---|
+| `blood` | a skull that weeps under a rain of blood | 80s slasher. The original. | VICTIM · SOULS · DEMON · TERMINAL *(it's terminal)* |
+| `slime` | a waste drum that overflows, leaks and bubbles | Toxic waste, zombies, things in drums. | PATIENT 0 · BRAAAINS · ROT *rotting* |
+| `ectoplasm` | a ghost that bobs, flickers and drips | Haunted house. Pale things that flow. | MEDIUM · ECTOPLASM · AURA *fading* |
+| `vhs` | a CRT full of static, with a face in it | Video nasty. Neon, tape hiss, banned in 14 distros. | STARRING · TAPE · TRACKING |
+| `eldritch` | an eye that watches you, on writhing tentacles | Cosmic horror. Purple ichor, too many eyes. | CULTIST · MANY EYES · SANITY *slipping* |
+| `inferno` | a demon spilling lava, embers rising | Hellfire. Lava that cools as it pools. | SINNER · MAGMA · HEAT *HELLFIRE* |
 
-Each theme has its own palette, labels, moods for your battery and CPU temperature,
-taglines, and fluid viscosity. Slime clings, and ectoplasm runs.
+Each theme has its own figure and animation, palette, labels, moods for your battery and
+CPU temperature, taglines, and fluid viscosity. Slime clings, and ectoplasm runs.
 
-### Make it yours
+### Make your own
+
+A theme is one small text file, and boofetch will start one for you:
+
+```sh
+boofetch -t slime --new-theme toxic-sludge     # a full copy of slime in your theme folder
+boofetch --check-theme toxic-sludge            # mistakes, with line numbers
+boofetch -t toxic-sludge                       # watch it
+```
+
+Or start from any theme and change only what you want:
+
+```ini
+# ~/.config/boofetch/themes/candy.theme
+extends = vhs
+figure = ghost
+color.fluid = #ff2f92
+tagline = SWEET DREAMS, $USER
+```
+
+Pick any figure (`skull`, `drum`, `ghost`, `tv`, `eye`, `demon`) and any colors. To share a
+theme, share the file: drop someone else's into your theme folder (`boofetch --themes-dir`),
+or run one from anywhere with `boofetch -t ./their.theme`. Every key is in
+**[docs/themes.md](docs/themes.md)**.
+
+### Config
 
 `~/.config/boofetch/config` (Windows: `%APPDATA%\boofetch\config`):
 
 ```ini
-theme = eldritch      # or random, for a new nightmare every shell
+theme = eldritch      # one of yours, a path to a .theme file, or random
 title = BOOFETCH      # what bleeds at the top
 duration = 2.8        # intro length in seconds
 idle = true           # false = stop after the intro

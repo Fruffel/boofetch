@@ -1,0 +1,85 @@
+# inferno: a built-in boofetch theme. Format: docs/themes.md
+
+description         = Hellfire. Lava that cools as it pools.
+
+# what haunts the left side, each with its own animation: skull, drum, ghost, tv, eye, demon
+figure              = demon
+
+# one character each: between label and value, and next to the heartbeat
+separator           = ♨
+heart               = ♥
+
+# UPTIME reads "4h 12m <awake>"; TERMINAL reads "ghostty <terminal-note>"
+awake               = in the fire
+terminal-note       = (it's terminal)
+
+# the labels, 9 characters at most
+label.user          = SINNER
+label.host          = PIT
+label.os            = CIRCLE
+label.kernel        = PACT
+label.uptime        = BURNING
+label.packages      = DAMNED
+label.wm            = OVERLORD
+label.shell         = TORMENT
+label.terminal      = TERMINAL
+label.cpu           = FURNACE
+label.gpu           = EYE
+label.gpu2          = OTHER EYE
+label.gpu3          = 3RD EYE
+label.display       = GLARE
+label.memory        = MAGMA
+label.disk          = ASHES
+label.battery       = SOUL
+label.temperature   = HEAT
+label.pulse         = PULSE
+
+# after the battery percentage: plugged in, on battery, full, anything else
+battery.charging    = stoking
+battery.discharging = smoldering
+battery.full        = ablaze
+battery.idle        = embers
+
+# after the CPU temperature (Linux only): under 50°C, under 75°C, hotter
+fever.cold          = lukewarm (hell is disappointed)
+fever.warm          = toasty
+fever.hot           = HELLFIRE
+
+# the line at the bottom; one is picked at random. $SOULS = package count, $USER = you
+tagline             = THE ROAD TO PROD IS PAVED WITH GOOD INTENTIONS
+tagline             = ABANDON ALL HOPE, YE WHO git push --force
+tagline             = $SOULS DAMNED. THE PIT HAS ROOM.
+tagline             = IT'S NOT A BUG. IT'S ETERNAL PUNISHMENT.
+tagline             = HELL IS OTHER PEOPLE'S CODE
+tagline             = YOUR SEAT IS WARM, $USER
+
+# colors, #rrggbb. The dripping title fades from top to bottom; 'wet' is the shine
+# on fresh fluid and drip tips
+color.title-top     = #ffe060
+color.title-bottom  = #be1e00
+color.wet           = #fffac8
+
+# the fluid as it falls, and once it has fully dried
+color.fluid         = #ffa824
+color.fluid-dry     = #500800
+
+# the skull fades from top to bottom; the rim is its lit edge. Keep it dark.
+color.bone-top      = #482e24
+color.bone-bottom   = #140a08
+color.bone-rim      = #96603c
+
+# the eyes pulse between these
+color.eye-dim       = #a02800
+color.eye-bright    = #ffe650
+
+# the readout: labels, the separator glyph, values, and highlights (user@host, bar ends)
+color.label         = #f06e14
+color.separator     = #641e00
+color.value         = #e8ccac
+color.hot           = #ffcc3c
+
+# what lightning tints everything toward
+color.flash         = #fff0c8
+
+# how runny the fluid is: 0 is tar, 1 is water
+viscosity           = 0.30

@@ -5,10 +5,9 @@ refuses to publish a tag that has no section here.
 
 ## v0.3.0
 
-### It got out. boofetch now haunts macOS and Windows.
+### It got out. boofetch now haunts macOS and Windows, every theme has its own monster, and you can make your own.
 
-Same dripping title, same weeping skull, same 1.5 MB footprint, now on three operating
-systems. Each platform gets its own probe that asks the OS directly. None of them start
+Same dripping title, same 1.5 MB footprint, now on three operating systems. Each platform gets its own probe that asks the OS directly. None of them start
 a single process.
 
 | | how to summon it |
@@ -43,9 +42,37 @@ and none of them need admin rights.
   boofetch on your user PATH.
 - Looks best in **Windows Terminal**. The classic console works too, if your font has braille.
 
+#### 💀 Every theme has its own monster now
+The skull was lonely. Each theme now has its own figure, and each figure moves its own way:
+
+| theme | figure |
+|---|---|
+| `blood` | the skull, weeping under a rain of blood, as before |
+| `slime` | a waste drum with a glowing ☢. It overflows from the lid, gushes from two punctures, and the pool **bubbles** |
+| `ectoplasm` | a sheet ghost that **bobs**, ripples its hem, flickers, sometimes nearly fades out, and trails rising wisps |
+| `vhs` | a CRT that **powers on** as a line, then shows static and a rolling tracking band, with a face showing through now and then. Neon seeps from under the screen, and the picture tears sideways |
+| `eldritch` | a giant eye that **opens, looks around and blinks**, dripping ichor from writhing tentacles |
+| `inferno` | a horned demon with flickering fire eyes. Lava spills over its teeth, and **embers** rise from its horns and the pool |
+
+Still about 1.5 MB of memory, and still under 1% CPU while idling, whichever one is on screen.
+
+#### 🎨 Make your own themes
+- **A theme is a small text file now.** Put it in `~/.config/boofetch/themes/` (Windows:
+  `%APPDATA%\boofetch\themes\`) and use it like any built-in: `-t NAME`, the config file, or
+  `random`. Or point `-t` at a `.theme` file anywhere.
+- **`--new-theme NAME`** writes a complete, commented copy of the current theme for you to
+  edit. **`extends = blood`** lets a theme change just a few things.
+- **`--check-theme`** finds mistakes and reports them with line numbers. It catches typos,
+  labels that won't fit, bad colors, figures that don't exist and `extends` loops, and
+  warns about unreadable text.
+- Any theme can use any figure.
+- The built-in themes are plain files in [`themes/`](themes), checked when boofetch is built,
+  so a new built-in theme is a one-file PR. The whole format is in
+  [docs/themes.md](docs/themes.md).
+- `scripts/preview.py` renders any theme to a PNG or GIF, including for AI agents
+  that can read images. [AGENTS.md](AGENTS.md) walks agents through making a theme.
+
 #### Also new
-- **Themes live in their own file**, [`src/themes.nim`](src/themes.nim). Adding one is a
-  single entry there, and theme PRs are very welcome.
 - Linux now counts **dpkg** packages on Debian, Ubuntu and friends, and finds `pci.ids` in
   either common location.
 - `install.sh` recognises Macs and points Windows shells at the PowerShell installer.

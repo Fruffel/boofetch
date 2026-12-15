@@ -1,0 +1,86 @@
+# slime: a built-in boofetch theme. Format: docs/themes.md
+
+description         = Toxic waste, zombies, things in drums.
+
+# what haunts the left side, each with its own animation: skull, drum, ghost, tv, eye, demon
+figure              = drum
+
+# one character each: between label and value, and next to the heartbeat
+separator           = ☣
+heart               = ☢
+
+# UPTIME reads "4h 12m <awake>"; TERMINAL reads "ghostty <terminal-note>"
+awake               = since the outbreak
+terminal-note       = (no cure)
+
+# the labels, 9 characters at most
+label.user          = PATIENT 0
+label.host          = HOST
+label.os            = STRAIN
+label.kernel        = MUTATION
+label.uptime        = INCUBATED
+label.packages      = INFECTED
+label.wm            = HIVE MIND
+label.shell         = CARRIER
+label.terminal      = TERMINAL
+label.cpu           = BRAAAINS
+label.gpu           = EYEBALL
+label.gpu2          = SPARE EYE
+label.gpu3          = 3RD EYE
+label.display       = STARE
+label.memory        = OOZE
+label.disk          = SPILL
+label.battery       = ROT
+label.temperature   = GLOW
+label.pulse         = GROANS
+
+# after the battery percentage: plugged in, on battery, full, anything else
+battery.charging    = regenerating
+battery.discharging = rotting
+battery.full        = fully reanimated
+battery.idle        = undead
+
+# after the CPU temperature (Linux only): under 50°C, under 75°C, hotter
+fever.cold          = dormant
+fever.warm          = glowing
+fever.hot           = MELTDOWN
+
+# the line at the bottom; one is picked at random. $SOULS = package count, $USER = you
+tagline             = THEY'RE COMING TO COMPILE YOU
+tagline             = BRAAAINS... AND ALSO RAM
+tagline             = THE OUTBREAK STARTED IN node_modules
+tagline             = $SOULS INFECTED. NO CURE IN THE REPOS.
+tagline             = DON'T GET BITTEN BY A DANGLING POINTER
+tagline             = AIM FOR THE HEAD: kill -9
+tagline             = DO NOT OPEN THE DRUM, $USER
+
+# colors, #rrggbb. The dripping title fades from top to bottom; 'wet' is the shine
+# on fresh fluid and drip tips
+color.title-top     = #a0ff46
+color.title-bottom  = #145a0a
+color.wet           = #dcff96
+
+# the fluid as it falls, and once it has fully dried
+color.fluid         = #6edc1e
+color.fluid-dry     = #1a4008
+
+# the skull fades from top to bottom; the rim is its lit edge. Keep it dark.
+color.bone-top      = #48523a
+color.bone-bottom   = #12180e
+color.bone-rim      = #829664
+
+# the eyes pulse between these
+color.eye-dim       = #286e00
+color.eye-bright    = #beff3c
+
+# the readout: labels, the separator glyph, values, and highlights (user@host, bar ends)
+color.label         = #5ac828
+color.separator     = #224c10
+color.value         = #c4d6b8
+color.hot           = #a0ff46
+
+# what lightning tints everything toward
+color.flash         = #dcffc8
+
+# how runny the fluid is: 0 is tar, 1 is water
+viscosity           = 0.22
