@@ -123,6 +123,7 @@ chmod 755 "$DIR/boofetch.tmp"
 mv -f "$DIR/boofetch.tmp" "$DIR/boofetch"
 say "installed $DIR/boofetch"
 
+RUN=boofetch
 if [ "$ALIAS" = 1 ]; then
   if [ -e "$DIR/boo" ] && ! { [ -L "$DIR/boo" ] && [ "$(readlink "$DIR/boo")" = boofetch ]; }; then
     info "left $DIR/boo alone: something else already lives there"
@@ -131,6 +132,7 @@ if [ "$ALIAS" = 1 ]; then
   else
     ln -sf boofetch "$DIR/boo"
     say "installed $DIR/boo → boofetch"
+    RUN=boo
   fi
 fi
 
@@ -140,5 +142,5 @@ case ":$PATH:" in
      info "  export PATH=\"$DIR:\$PATH\"" ;;
 esac
 
-printf '\n%s%s  it lives. run: boo%s\n' "$RED" "$BOLD" "$RESET"
-info "  themes:  boo --themes     ·   set one: echo 'theme = slime' > ~/.config/boofetch/config"
+printf '\n%s%s  it lives. run: %s%s\n' "$RED" "$BOLD" "$RUN" "$RESET"
+info "  themes:  $RUN --themes     ·   set one: echo 'theme = slime' > ~/.config/boofetch/config"
