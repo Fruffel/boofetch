@@ -1,0 +1,16 @@
+[tools]
+nim = "2.4.4"
+
+[tasks.build]
+description = "Build the static, stripped release binary into bin/"
+run = "nim c --hints:off src/boofetch.nim"
+
+[tasks.run]
+description = "Build and haunt"
+depends = ["build"]
+run = "./bin/boofetch"
+
+[tasks.install]
+description = "Install to ~/.local/bin as boofetch, plus the boo alias"
+depends = ["build"]
+run = "install -Dm755 bin/boofetch ~/.local/bin/boofetch && ln -sf boofetch ~/.local/bin/boo"
