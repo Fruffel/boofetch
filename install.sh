@@ -64,11 +64,21 @@ if [ "$ACTION" = uninstall ]; then
 fi
 
 # ── platform ──────────────────────────────────────────────────────────
-[ "$(uname -s)" = Linux ] || die "boofetch reads /proc and /sys, so it only runs on Linux"
+case "$(uname -s)" in
+  Linux) OS=linux ;;
+  Darwin) OS=macos ;;
+  MINGW*|MSYS*|CYGWIN*) die "on Windows, use PowerShell: irm https://raw.githubusercontent.com/$REPO/main/install.ps1 | iex" ;;
+  *) die "no prebuilt binary for $(uname -s); build from source: https://github.com/$REPO#from-source" ;;
+esac
 case "$(uname -m)" in
   x86_64|amd64) ARCH=x86_64 ;;
   aarch64|arm64) ARCH=aarch64 ;;
-  *) die "no prebuilt binary for $(uname -m); build from source: https://github.com/$REPO#from-source" ;;
+  *) ARCH=$(uname -m) ;;
+esac
+case "$OS-$ARCH" in
+  linux-x86_64|linux-aarch64|macos-aarch64) ;;
+  macos-x86_64) die "only Apple silicon Macs have a prebuilt binary; on Intel, build from source: https://github.com/$REPO#from-source" ;;
+  *) die "no prebuilt binary for $OS $ARCH; build from source: https://github.com/$REPO#from-source" ;;
 esac
 
 # ── tools ─────────────────────────────────────────────────────────────
@@ -95,13 +105,13 @@ if [ "$VERSION" = latest ]; then
 fi
 case "$VERSION" in v*) ;; *) VERSION="v$VERSION" ;; esac
 
-ASSET="boofetch-$VERSION-linux-$ARCH"
+ASSET="boofetch-$VERSION-$OS-$ARCH"
 BASE="https://github.com/$REPO/releases/download/$VERSION"
 
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
-say "summoning ${BOLD}boofetch $VERSION${RESET} ($ARCH)"
+say "summoning ${BOLD}boofetch $VERSION${RESET} ($OS $ARCH)"
 fetch "$BASE/$ASSET.tar.gz" "$TMP/$ASSET.tar.gz" || die "download failed: $BASE/$ASSET.tar.gz"
 fetch "$BASE/SHA256SUMS" "$TMP/SHA256SUMS" || die "download failed: $BASE/SHA256SUMS"
 

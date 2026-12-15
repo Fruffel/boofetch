@@ -1,0 +1,86 @@
+# vhs: a built-in boofetch theme. Format: docs/themes.md
+
+description         = Video nasty. Neon, tape hiss, banned in 14 distros.
+
+# what haunts the left side, each with its own animation: skull, drum, ghost, tv, eye, demon
+figure              = tv
+
+# one character each: between label and value, and next to the heartbeat
+separator           = ▶
+heart               = ●
+
+# UPTIME reads "4h 12m <awake>"; TERMINAL reads "ghostty <terminal-note>"
+awake               = and still rolling
+terminal-note       = (rated X)
+
+# the labels, 9 characters at most
+label.user          = STARRING
+label.host          = FILMED ON
+label.os            = STUDIO
+label.kernel        = CUT
+label.uptime        = RUNTIME
+label.packages      = CAST
+label.wm            = VFX
+label.shell         = SCRIPT
+label.terminal      = TERMINAL
+label.cpu           = SYNTH
+label.gpu           = SCREEN
+label.gpu2          = SCREEN 2
+label.gpu3          = SCREEN 3
+label.display       = FORMAT
+label.memory        = TAPE
+label.disk          = ARCHIVE
+label.battery       = POWER
+label.temperature   = HEAT
+label.pulse         = TRACKING
+
+# after the battery percentage: plugged in, on battery, full, anything else
+battery.charging    = rewinding
+battery.discharging = playing
+battery.full        = fully rewound
+battery.idle        = paused
+
+# after the CPU temperature (Linux only): under 50°C, under 75°C, hotter
+fever.cold          = cool
+fever.warm          = overheating VCR
+fever.hot           = TAPE MELTING
+
+# the line at the bottom; one is picked at random. $SOULS = package count, $USER = you
+tagline             = BE KIND. REWIND YOUR GIT HISTORY.
+tagline             = UNRATED DIRECTOR'S CUT, NOW WITH MORE SEGFAULTS
+tagline             = BANNED IN 14 DISTROS
+tagline             = STRAIGHT TO VHS SINCE 1987
+tagline             = TRACKING... TRACKING... PERMISSION DENIED
+tagline             = A $USER PRODUCTION
+tagline             = $SOULS EXTRAS. NONE OF THEM GOT PAID.
+
+# colors, #rrggbb. The dripping title fades from top to bottom; 'wet' is the shine
+# on fresh fluid and drip tips
+color.title-top     = #ff5ad2
+color.title-bottom  = #5a14aa
+color.wet           = #78f0ff
+
+# the fluid as it falls, and once it has fully dried
+color.fluid         = #ff28aa
+color.fluid-dry     = #3c0a48
+
+# the skull fades from top to bottom; the rim is its lit edge. Keep it dark.
+color.bone-top      = #523468
+color.bone-bottom   = #140a22
+color.bone-rim      = #966ebe
+
+# the eyes pulse between these
+color.eye-dim       = #1478aa
+color.eye-bright    = #5afaff
+
+# the readout: labels, the separator glyph, values, and highlights (user@host, bar ends)
+color.label         = #e038b0
+color.separator     = #541e74
+color.value         = #d4c0e8
+color.hot           = #50ecff
+
+# what lightning tints everything toward
+color.flash         = #ffdcff
+
+# how runny the fluid is: 0 is tar, 1 is water
+viscosity           = 0.50

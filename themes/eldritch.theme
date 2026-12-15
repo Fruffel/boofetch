@@ -1,0 +1,85 @@
+# eldritch: a built-in boofetch theme. Format: docs/themes.md
+
+description         = Cosmic horror. Purple ichor, too many eyes.
+
+# what haunts the left side, each with its own animation: skull, drum, ghost, tv, eye, demon
+figure              = eye
+
+# one character each: between label and value, and next to the heartbeat
+separator           = ◉
+heart               = ◈
+
+# UPTIME reads "4h 12m <awake>"; TERMINAL reads "ghostty <terminal-note>"
+awake               = of dreaming
+terminal-note       = (it's terminal)
+
+# the labels, 9 characters at most
+label.user          = CULTIST
+label.host          = SHRINE
+label.os            = FAITH
+label.kernel        = SIGIL
+label.uptime        = DREAMING
+label.packages      = TOMES
+label.wm            = OLD GOD
+label.shell         = VESSEL
+label.terminal      = TERMINAL
+label.cpu           = MIND
+label.gpu           = EYE
+label.gpu2          = MANY EYES
+label.gpu3          = MORE EYES
+label.display       = ABYSS
+label.memory        = ICHOR
+label.disk          = THE DEEP
+label.battery       = SANITY
+label.temperature   = FERVOR
+label.pulse         = CHANT
+
+# after the battery percentage: plugged in, on battery, full, anything else
+battery.charging    = returning
+battery.discharging = slipping
+battery.full        = intact (for now)
+battery.idle        = suspended
+
+# after the CPU temperature (Linux only): under 50°C, under 75°C, hotter
+fever.cold          = cold stars
+fever.warm          = fevered dreams
+fever.hot           = THE STARS ARE RIGHT
+
+# the line at the bottom; one is picked at random. $SOULS = package count, $USER = you
+tagline             = THAT IS NOT DEAD WHICH CAN ETERNAL IDLE
+tagline             = THE KERNEL DREAMS. DO NOT WAKE IT.
+tagline             = $SOULS TOMES. NONE OF THEM IS THE MAN PAGE YOU NEED.
+tagline             = IA! IA! sudo pacman -Syu!
+tagline             = YOUR SANITY CHECK FAILED
+tagline             = IT HAS SEEN YOUR DOTFILES, $USER
+
+# colors, #rrggbb. The dripping title fades from top to bottom; 'wet' is the shine
+# on fresh fluid and drip tips
+color.title-top     = #c496ff
+color.title-bottom  = #320a6e
+color.wet           = #e6d2ff
+
+# the fluid as it falls, and once it has fully dried
+color.fluid         = #963cff
+color.fluid-dry     = #1e083c
+
+# the skull fades from top to bottom; the rim is its lit edge. Keep it dark.
+color.bone-top      = #403454
+color.bone-bottom   = #0e0a1a
+color.bone-rim      = #826eaa
+
+# the eyes pulse between these
+color.eye-dim       = #78a014
+color.eye-bright    = #e6ff5a
+
+# the readout: labels, the separator glyph, values, and highlights (user@host, bar ends)
+color.label         = #9254ec
+color.separator     = #341a5c
+color.value         = #ccc0e0
+color.hot           = #dcff6e
+
+# what lightning tints everything toward
+color.flash         = #f0e6ff
+
+# how runny the fluid is: 0 is tar, 1 is water
+viscosity           = 0.35

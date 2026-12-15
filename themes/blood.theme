@@ -1,0 +1,89 @@
+# blood: a built-in boofetch theme. Format: docs/themes.md
+
+description         = 80s slasher. The original.
+
+# what haunts the left side, each with its own animation: skull, drum, ghost, tv, eye, demon
+figure              = skull
+
+# one character each: between label and value, and next to the heartbeat
+separator           = †
+heart               = ♥
+
+# UPTIME reads "4h 12m <awake>"; TERMINAL reads "ghostty <terminal-note>"
+awake               = without sleep
+terminal-note       = (it's terminal)
+
+# the labels, 9 characters at most
+label.user          = VICTIM
+label.host          = VESSEL
+label.os            = CULT
+label.kernel        = CURSE
+label.uptime        = AWAKE
+label.packages      = SOULS
+label.wm            = DEMON
+label.shell         = HUSK
+label.terminal      = TERMINAL
+label.cpu           = BRAIN
+label.gpu           = EYE
+label.gpu2          = OTHER EYE
+label.gpu3          = 3RD EYE
+label.display       = GAZE
+label.memory        = BLOOD
+label.disk          = GRAVE
+label.battery       = LIFE
+label.temperature   = FEVER
+label.pulse         = PULSE
+
+# after the battery percentage: plugged in, on battery, full, anything else
+battery.charging    = feeding
+battery.discharging = bleeding out
+battery.full        = gorged
+battery.idle        = dormant
+
+# after the CPU temperature (Linux only): under 50°C, under 75°C, hotter
+fever.cold          = cold as the grave
+fever.warm          = feverish
+fever.hot           = BURNING
+
+# the line at the bottom; one is picked at random. $SOULS = package count, $USER = you
+tagline             = THE CALL IS COMING FROM INSIDE THE KERNEL
+tagline             = IT CAME FROM /dev/null
+tagline             = IN THE TERMINAL, NO ONE CAN HEAR YOU SEGFAULT
+tagline             = THEY LIVE... IN /proc
+tagline             = EVERY ZOMBIE PROCESS WAS SOMEONE'S CHILD
+tagline             = DON'T. RUN. AS. ROOT.
+tagline             = $SOULS SOULS CLAIMED. ONE MORE WON'T HURT.
+tagline             = WE'RE ALL OUT OF SWAP DOWN HERE, $USER
+tagline             = SLEEP IS FOR THE UNPATCHED
+tagline             = HE WHO READS THE MAN PAGE SHALL NOT RETURN
+
+# colors, #rrggbb. The dripping title fades from top to bottom; 'wet' is the shine
+# on fresh fluid and drip tips
+color.title-top     = #ec1e2a
+color.title-bottom  = #68000a
+color.wet           = #ff5050
+
+# the fluid as it falls, and once it has fully dried
+color.fluid         = #c40a1a
+color.fluid-dry     = #460209
+
+# the skull fades from top to bottom; the rim is its lit edge. Keep it dark.
+color.bone-top      = #5e3838
+color.bone-bottom   = #1e0c0e
+color.bone-rim      = #965c5a
+
+# the eyes pulse between these
+color.eye-dim       = #6e000e
+color.eye-bright    = #ff1218
+
+# the readout: labels, the separator glyph, values, and highlights (user@host, bar ends)
+color.label         = #a80e1c
+color.separator     = #500a10
+color.value         = #ceb2b2
+color.hot           = #f02832
+
+# what lightning tints everything toward
+color.flash         = #d2a09c
+
+# how runny the fluid is: 0 is tar, 1 is water
+viscosity           = 0.40

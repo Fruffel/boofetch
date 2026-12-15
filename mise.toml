@@ -1,9 +1,18 @@
 [tools]
 nim = "2.4.4"
+zig = "0.17.1"          # the C cross-compiler for every non-native target
 
 [tasks.build]
-description = "Build the static, stripped release binary into bin/"
+description = "Build the release binary for this machine into bin/"
 run = "nim c --hints:off src/boofetch.nim"
+
+[tasks.dist]
+description = "Build all release targets into dist/ (linux x86_64/aarch64, macos aarch64, windows x86_64)"
+run = "./scripts/dist.sh"
+
+[tasks.release]
+description = "Build, package and publish a release: mise run release vX.Y.Z"
+run = "./scripts/release.sh"
 
 [tasks.run]
 description = "Build and haunt"
