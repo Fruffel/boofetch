@@ -15,7 +15,7 @@ boofetch -t toxic-sludge                     # watch it
 
 | where | how you use it |
 |---|---|
-| `~/.config/boofetch/themes/NAME.theme` (Windows: `%APPDATA%\boofetch\themes\NAME.theme`) | `boofetch -t NAME`, `theme = NAME` in the config, or `random` |
+| `~/.config/boofetch/themes/NAME.theme` (Windows: `%APPDATA%\boofetch\themes\NAME.theme`) | `boofetch -t NAME`, `boofetch --set-theme NAME` to make it the default, or `random` |
 | any path | `boofetch -t ./NAME.theme` or `boofetch -t /path/to/NAME.theme` |
 | [`themes/`](../themes) in this repo | built in: compiled into the binary |
 

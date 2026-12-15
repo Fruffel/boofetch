@@ -111,9 +111,18 @@ proc entries(text: string; origin: string; errors: var seq[string]): seq[Entry] 
     if val.len >= 2 and val[0] == val[^1] and val[0] in {'"', '\''}: val = val[1 .. ^2]
     result.add (ln[0 ..< eq].strip.toLowerAscii, val, n)
 
-proc extendsOf(es: seq[Entry]): Entry =
+proc extendsOf(es: seq[Entry]; origin: string; errors: var seq[string]): Entry =
+  var seen = false
   for e in es:
-    if e.key == "extends": return e
+    if e.key != "extends": continue
+    if seen:
+      errors.add origin & ":" & $e.line & ": 'extends' is set twice"
+      continue
+    seen = true
+    if e.val.len == 0:
+      errors.add origin & ":" & $e.line & ": 'extends' is empty"
+      continue
+    result = e
 
 proc apply(es: seq[Entry]; origin, name: string; base: Theme; hasBase: bool;
            errors, warnings: var seq[string]): Theme =
@@ -236,7 +245,7 @@ proc loadBuiltin(name: string; depth: int): Loaded {.compileTime.} =
     return
   let origin = "themes/" & name & ".theme"
   let es = entries(readFile(path), origin, result.errors)
-  let ext = extendsOf(es)
+  let ext = extendsOf(es, origin, result.errors)
   var base: Loaded
   if ext.val.len > 0:
     base = loadBuiltin(ext.val, depth + 1)
@@ -299,7 +308,7 @@ proc loadTheme*(spec: string; chain: seq[string] = @[]; skipUser = false): Loade
                result.errors.add path & ": can't read it (" & getCurrentExceptionMsg() & ")"
                return
   let es = entries(text, path, result.errors)
-  let ext = extendsOf(es)
+  let ext = extendsOf(es, path, result.errors)
   var base: Loaded
   if ext.val.len > 0:
     # a theme may extend the built-in it shadows: blood.theme with "extends = blood"

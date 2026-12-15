@@ -60,7 +60,7 @@ proc sysInt(name: string): int64 =
   var v: int64 = 0
   var n = csize_t(sizeof(v))
   if sysctlbyname(name.cstring, addr v, addr n, nil, 0) != 0: return -1
-  v
+  if n == csize_t(sizeof(int32)): int64(cast[ptr int32](addr v)[]) else: v
 
 proc ioGet(e: cuint; key: string): pointer =
   if e == 0: return nil
@@ -114,8 +114,9 @@ proc probe*(): SysInfo =
   let k = plist.find("<key>ProductVersion</key>")
   if k >= 0:
     let a = plist.find("<string>", k)
-    let b = plist.find("</string>", a)
-    if a >= 0 and b > a: ver = plist[a + 8 ..< b]
+    if a >= 0:
+      let b = plist.find("</string>", a)
+      if b > a: ver = plist[a + 8 ..< b]
   let codename = case ver.split('.')[0]
     of "26": " Tahoe"
     of "15": " Sequoia"

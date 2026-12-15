@@ -8,13 +8,13 @@
 ## (a skull, a leaking drum, a ghost, a TV, an eye, a demon, a corgi; see figures.nim):
 ## something pours, drips and pools there. After the intro it keeps going quietly until a key.
 
-import std/[os, strutils, monotimes, times, math]
+import std/[os, strutils, monotimes, times, math, exitprocs]
 from std/unicode import runeLenAt, runeLen, Rune, add
 from std/terminal import terminalWidth, terminalHeight
 import themes, sysinfo, term
 
 const
-  Version = "0.4.0"
+  Version = "0.5.0"
   IntroFps = 30
   IdleFps = 15
   NoColor = 0xFFFF_FFFF'u32        # "transparent": leave the terminal background
@@ -315,7 +315,7 @@ type
     title, fig: Canvas
     fields: seq[Field]
     tagline, titleText: string
-    bpm, valMax, frame, lines: int
+    bpm, valMax, tagMax, width, frame, lines: int
     time, eyePhase: float
     showFig, showTitle, idle, done: bool
     flash, k: float32         # k: timeline scale (short intros reveal faster)
@@ -351,8 +351,10 @@ proc newScene(th: Theme; titleText: string; fields: seq[Field]; user: string;
   result.k = clamp(float32(frames) / 84'f32, 0.2'f32, 1'f32)
   result.lines = (if result.showTitle: TitleRows + 1 else: 2) + max(BodyRows, fields.len) + 2
   result.lastHash = newSeq[uint64](result.lines)
-  let infoCol = 2 + (if result.showFig: FigCols + 2 else: 0)
-  result.valMax = max(12, width - infoCol - 13)
+  result.width = width
+  let infoCol = 3 + (if result.showFig: FigCols + 2 else: 0)   # 3px pad accounts for flash jolt
+  result.valMax = max(0, width - infoCol - 12)
+  result.tagMax = max(0, width - 29)                           # 3 pad + 24 palette + 2 gap
   result.tagline = th.taglines[rndi(th.taglines.len)].replace("$SOULS", $souls)
                                                     .replace("$USER", user.toUpperAscii)
 
@@ -489,6 +491,10 @@ proc putText(s: Scene; v: string; shown, noise: int; col: uint32; limit: int; gl
     else: return
     i += l; inc n
 
+proc ecgSample(x: int; period: float): int {.inline.} =
+  let ph = ((float(x) mod period) + period) mod period / period
+  Ecg[clamp(int(ph * float(Ecg.len)), 0, Ecg.high)]
+
 proc putField(s: Scene; f: Field; row: int) =
   let th = s.th
   let t = if s.done: 999'f32 else: float32(s.frame) - float32(6 + row * 3) * s.k
@@ -519,15 +525,12 @@ proc putField(s: Scene; f: Field; row: int) =
     const W = 16
     const Bits = [[0x01, 0x02, 0x04, 0x40], [0x08, 0x10, 0x20, 0x80]]
     let period = 1800.0 / float(s.bpm)
-    proc ecg(x: int): int =
-      let ph = (float(x) mod period) / period
-      Ecg[min(Ecg.high, int(ph * float(Ecg.len)))]
     let x0 = int(s.time * 30)
-    var prev = ecg(x0 - 1)
+    var prev = ecgSample(x0 - 1, period)
     for b in 0 ..< W:
       var bits = 0
       for half in 0 .. 1:
-        let y = ecg(x0 + b * 2 + half)
+        let y = ecgSample(x0 + b * 2 + half, period)
         for yy in min(y, prev) .. max(y, prev): bits = bits or Bits[half][yy]
         prev = y
       fg(mixc(th.dry, th.fresh, float32(b) / W).toward(float32(b) / W * 0.5, th.wet))
@@ -561,7 +564,9 @@ proc compose(s: var Scene; first: bool) =
   else:
     let m = beginLine(pad)
     fg(rgb(s.th.hot)); buf.add "\e[1m"
+    let maxChars = max(1, (s.width - 2) div 2)
     for i, ch in s.titleText:
+      if i >= maxChars: break
       if i > 0: buf.add ' '
       buf.add ch
     s.endLine(line, m); inc line
@@ -591,7 +596,7 @@ proc compose(s: var Scene; first: bool) =
           max(0'f32, float32(n) - 5) / 4, s.th.wet))
         buf.add "███"
     buf.add "  \e[3m"
-    s.putText(s.tagline, int(t * 3), 4, mixc(s.th.sepC, s.th.label, 0.5), 999)
+    s.putText(s.tagline, int(t * 3), 4, mixc(s.th.sepC, s.th.label, 0.5), s.tagMax)
   s.endLine(line, m2)
 
 # ───────────────────────────── terminal plumbing ──────────────────────
@@ -600,7 +605,7 @@ proc onInterrupt() {.noconv.} =
   termRestore()
   const bye = "\e[0m\e[?25h"
   writeAll(bye.cstring, bye.len)
-  quit(130)
+  termExit(130)
 
 # ───────────────────────────── main ───────────────────────────────────
 
@@ -615,6 +620,8 @@ proc usage() =
     "  -t, --theme NAME    " & names.join(", ") & ", one of yours, random,\n" &
     "                      or a path to a .theme file\n" &
     "      --themes        show every theme, yours included\n" &
+    "      --set-theme NAME\n" &
+    "                      make NAME the default, saved in the config\n" &
     "      --title TEXT    what bleeds at the top (default BOOFETCH)\n" &
     "  -d, --duration SEC  length of the intro (default 2.8)\n" &
     "  -1, --once          stop after the intro instead of idling until a key\n" &
@@ -667,7 +674,7 @@ proc showThemes(current: string) =
       buf.add "  " & red("✗ " & name.padTo(15)) & "   " & dim(l.errors[^1]) & "\n"
     else:
       themeRow(l.theme, name == current, if builtinIndex(name) >= 0: " (replaces built-in)" else: "")
-  buf.add "\nuse one:   boofetch -t NAME     or put   theme = NAME   in " & configPath() & "\n"
+  buf.add "\nuse one:   boofetch -t NAME     or make it the default:   boofetch --set-theme NAME\n"
   buf.add "make one:  boofetch -t " & (if current.len > 0: current else: "blood") &
           " --new-theme my-theme\n"
   flushBuf()
@@ -715,6 +722,45 @@ proc newTheme(name, base: string) =
   echo "† wrote ", path
   echo dim("  edit it, then:  boofetch -t " & name)
 
+proc stripComment(s: string): string =
+  ## Strip `#` comments outside quotes so values like `title = "C#"` survive.
+  var quote = '\0'
+  for i, ch in s:
+    if quote != '\0':
+      if ch == quote: quote = '\0'
+    elif ch in {'"', '\''}: quote = ch
+    elif ch == '#': return s[0 ..< i]
+  s
+
+proc setDefaultTheme(spec: string) =
+  ## Writes `theme = spec` into the config, keeping every other line as it was.
+  var val = spec
+  if val.toLowerAscii == "random": val = "random"
+  else:
+    let l = loadTheme(val)
+    if l.errors.len > 0:
+      for e in l.errors: stderr.writeLine "boofetch: ", e
+      quit(1)
+    val = if isPath(val): absolutePath(val) else: val.toLowerAscii
+  let path = configPath()
+  var lines = try: readFile(path).splitLines except IOError, OSError: @[]
+  while lines.len > 0 and lines[^1].len == 0: lines.setLen(lines.len - 1)
+  var found = false
+  for ln in lines.mitems:
+    let eq = stripComment(ln).find('=')
+    if eq >= 0 and ln[0 ..< eq].strip.toLowerAscii == "theme":
+      ln = "theme = " & val; found = true
+  if not found: lines.add "theme = " & val
+  try:
+    createDir(path.parentDir)
+    writeFile(path, lines.join("\n") & "\n")
+  except IOError, OSError:
+    stderr.writeLine "boofetch: can't write ", path, ": ", getCurrentExceptionMsg()
+    quit(1)
+  echo "† default theme: ", val, dim("  (" & path & ")")
+  if getEnv("BOOFETCH_THEME").len > 0:
+    echo dim("  BOOFETCH_THEME=" & getEnv("BOOFETCH_THEME") & " is set, and it wins over the config")
+
 proc main() =
   var
     animate = false
@@ -728,11 +774,12 @@ proc main() =
     checking = false
 
   termInit()
+  addExitProc(termRestore)
   animate = stdoutIsTty()
   # config file, then environment, then flags
   let cfg = try: readFile(configPath()) except IOError, OSError: ""
   for raw in cfg.splitLines:
-    let ln = raw.split('#')[0]
+    let ln = stripComment(raw)
     let eq = ln.find('=')
     if eq < 0: continue
     let key = ln[0 ..< eq].strip.toLowerAscii
@@ -740,7 +787,7 @@ proc main() =
     case key
     of "theme": themeName = val
     of "title": title = val
-    of "duration": secs = max(0.3, parseNum(val))
+    of "duration": secs = clamp(parseNum(val), 0.3, 30.0)
     of "idle": idleOn = val.toLowerAscii notin ["false", "no", "off", "0"]
     else: discard
   if getEnv("BOOFETCH_THEME").len > 0: themeName = getEnv("BOOFETCH_THEME")
@@ -757,10 +804,11 @@ proc main() =
     of "-t", "--theme": themeName = arg()
     of "--title": title = arg()
     of "--themes": listThemes = true
+    of "--set-theme": setDefaultTheme(arg()); quit(0)
     of "--new-theme": newName = arg()
     of "--check-theme": checking = true; checks.add arg()
     of "--themes-dir": echo userThemeDir(); quit(0)
-    of "-d", "--duration": secs = max(0.3, parseNum(arg()))
+    of "-d", "--duration": secs = clamp(parseNum(arg()), 0.3, 30.0)
     of "-h", "--help": usage(); quit(0)
     of "-v", "--version": echo "boofetch ", Version; quit(0)
     else:
@@ -774,10 +822,13 @@ proc main() =
   var stackAddr: int
   rngState = uint32(getMonoTime().ticks and 0x7FFF_FFFF) xor uint32(cast[uint](addr stackAddr) shr 4) or 1
   if themeName.toLowerAscii == "random":
-    var pool: seq[string]
-    for t in Builtins: pool.add t.name
+    var pool, shadowed: seq[string]
     for p in userThemes():
-      if loadTheme(p).errors.len == 0: pool.add p     # a broken one would just fall back to blood
+      if loadTheme(p).errors.len == 0:     # a broken one would just fall back to blood
+        pool.add p
+        shadowed.add p.splitFile.name.toLowerAscii
+    for t in Builtins:
+      if t.name notin shadowed: pool.add t.name
     themeName = pool[rndi(pool.len)]
   var loaded = loadTheme(themeName)
   if loaded.errors.len > 0:

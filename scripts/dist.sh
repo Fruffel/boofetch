@@ -22,7 +22,7 @@ echo "† macos-aarch64";  zig_c aarch64-macos.12.0  macosx  arm64 dist/macos-aa
 echo "† windows-x86_64"; zig_c x86_64-windows-gnu  windows amd64 dist/windows-x86_64/boofetch.exe
 
 echo "† smoke tests"
-for t in blood slime ectoplasm vhs eldritch inferno; do dist/linux-x86_64/boofetch -s -t "$t" >/dev/null; done
+for f in themes/*.theme; do dist/linux-x86_64/boofetch -s -t "$(basename "$f" .theme)" >/dev/null; done
 dist/linux-x86_64/boofetch --version
 if command -v qemu-aarch64-static >/dev/null || command -v qemu-aarch64 >/dev/null; then
   q=$(command -v qemu-aarch64-static || command -v qemu-aarch64)

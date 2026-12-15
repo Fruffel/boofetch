@@ -314,10 +314,9 @@ proc moveEye(s: var Scene; dt: float32) =
 
 proc updateFigure(s: var Scene; dt: float32) =
   let f = s.frame
-  let th = s.th
 
   # figures that move restamp themselves first
-  case th.figure
+  case s.th.figure
   of figGhost:
     let bob = int(round(sin(s.time * 1.7) * 2))
     let hem = int(s.time * 2.5) mod 2
@@ -356,7 +355,7 @@ proc updateFigure(s: var Scene; dt: float32) =
     let r = if s.idle: sp.idleRate elif sp.stop < 0 or f < sp.stop: sp.rate else: 0'f32
     if r > 0 and chance(r):
       c[].put(sp.x + rndi(sp.jitter + 1), sp.y + (if sp.follow: s.bob else: 0))
-  if th.figure == figEye and f >= int(16 * s.k):
+  if s.th.figure == figEye and f >= int(16 * s.k):
     for (x, y) in s.tips:
       if chance(if s.idle: 0.03 else: 0.14): c[].put(x, y)
   if f == s.tearAt:
@@ -375,7 +374,7 @@ proc updateFigure(s: var Scene; dt: float32) =
       if c.cell[i] == cFluid and chance(0.3): c.cell[i] = cEmpty
 
   # sparks: bubbles, wisps and embers
-  case th.figure
+  case s.th.figure
   of figDrum:
     if chance(if s.idle: 0.1 else: 0.3):
       let x = rndi(c.w)
@@ -444,12 +443,13 @@ proc updateFigure(s: var Scene; dt: float32) =
     let t = p.life / p.span                          # 1 when born, 0 when gone
     s.glow[y * c.w + x] =
       case p.kind
-      of skBubble: rgb(th.fresh).toward(0.6, th.wet)
-      of skPop: rgb(th.wet)
-      of skWisp: mixc(th.dry, th.wet, t)
-      of skFly: mixc((0, 0, 0), th.value, 0.55)
+      of skBubble: rgb(s.th.fresh).toward(0.6, s.th.wet)
+      of skPop: rgb(s.th.wet)
+      of skWisp: mixc(s.th.dry, s.th.wet, t)
+      of skFly: mixc((0, 0, 0), s.th.value, 0.55)
       of skEmber:
-        if t > 0.6: mixc(th.fresh, th.wet, (t - 0.6) / 0.4) else: mixc(th.dry, th.fresh, t / 0.6)
+        if t > 0.6: mixc(s.th.fresh, s.th.wet, (t - 0.6) / 0.4)
+        else: mixc(s.th.dry, s.th.fresh, t / 0.6)
 
 # ───────────────────────────── coloring ───────────────────────────────
 

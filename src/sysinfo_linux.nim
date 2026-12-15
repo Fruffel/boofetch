@@ -41,9 +41,10 @@ proc probe*(): SysInfo =
   if term.len == 0:
     var (comm, pid) = procStat(getppid().int)
     for _ in 0 .. 6:
-      (comm, pid) = procStat(pid)
-      if comm notin ["bash", "zsh", "fish", "sh", "dash", "nu", "sudo", "su",
+      if comm.len == 0 or comm notin ["bash", "zsh", "fish", "sh", "dash", "nu", "sudo", "su",
                      "doas", "login", "script", "tmux: server", "boofetch", "boo"]: break
+      if pid <= 1: (comm = ""; break)
+      (comm, pid) = procStat(pid)
     term = if comm.len > 0: comm else: getEnv("TERM", "tty")
 
   # one pass over the pacman db: count packages and pick up versions on the way

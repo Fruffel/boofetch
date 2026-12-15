@@ -3,6 +3,24 @@
 Each `## vX.Y.Z` section below is published as that release's notes; `scripts/release.sh`
 refuses to publish a tag that has no section here.
 
+## v0.5.0
+
+- **`--set-theme NAME`** makes a theme the default. It writes `theme = NAME` into your
+  config and leaves every other line alone, and it checks the theme first. Takes a
+  built-in, one of yours, a path to a `.theme` file, or `random`.
+- **Truly zero allocations in the frame loop.** Removed a hidden per-frame `Theme` copy in
+  figure updates and a closure environment allocation in the readout renderer.
+- **Narrow-terminal & animation fixes.** Taglines, flash jolts and fallback titles now
+  stay within the terminal width instead of wrapping and breaking cursor-up redraws.
+- **Signal safety & cleanup.** `SIGINT` exits via async-signal-safe `_exit` on POSIX,
+  `SIGWINCH` uses volatile reads/writes, and Windows console state is restored on all
+  early-exit CLI flags (`--help`, `--version`, `--check-theme`, etc.).
+- **Platform probe & CLI fixes.** Linux terminal detection no longer skips the immediate
+  parent process (e.g. `ghostty -e boofetch`); fixed macOS plist/sysctl edge cases and
+  Windows UTF-16 surrogate decoding; `--check-theme` now catches empty or duplicate
+  `extends` lines; config parsing preserves `#` inside quotes; `-t random` no longer
+  double-weights shadowed themes; `-d` is clamped to 0.3–30s.
+
 ## v0.4.0
 
 ### Who's a good boy? Not this one. A rabid corgi joins the pack.

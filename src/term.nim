@@ -51,8 +51,12 @@ when defined(windows):
   proc rawMode*() = discard          # _getch reads keys without echo or line buffering
 
   proc termRestore*() =
-    if outConsole: discard SetConsoleMode(outH, origOutMode)
-    if origCP != 0: discard SetConsoleOutputCP(origCP)
+    if outConsole:
+      discard SetConsoleMode(outH, origOutMode)
+      outConsole = false
+    if origCP != 0:
+      discard SetConsoleOutputCP(origCP)
+      origCP = 0
 
   proc keyWithin*(ms: int): int =
     ## Wait up to `ms` for a keypress and swallow it: 1 key, 0 timeout, -1 no console.
@@ -69,15 +73,18 @@ when defined(windows):
 
   proc installResizeHandler*() = discard
   proc resized*(): bool = false
+  proc termExit*(code: cint) {.noreturn.} = quit(int(code))
 
 else:
-  import std/[posix, termios]
+  import std/[posix, termios, volatile]
 
   var
     origTio: Termios
     rawOn = false
     gotWinch = false
     SIGWINCH {.importc, header: "<signal.h>".}: cint
+
+  proc posixExit(code: cint) {.importc: "_exit", header: "<unistd.h>", noreturn.}
 
   proc termInit*() = discard
   proc stdoutIsTty*(): bool = isatty(1) == 1
@@ -117,6 +124,7 @@ else:
     var junk: array[64, char]
     if posix.read(0, addr junk[0], junk.len) > 0: 1 else: -1
 
-  proc onWinch(sig: cint) {.noconv.} = gotWinch = true
+  proc onWinch(sig: cint) {.noconv.} = volatileStore(addr gotWinch, true)
   proc installResizeHandler*() = discard signal(SIGWINCH, onWinch)
-  proc resized*(): bool = gotWinch
+  proc resized*(): bool = volatileLoad(addr gotWinch)
+  proc termExit*(code: cint) {.noreturn.} = posixExit(code)

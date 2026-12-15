@@ -78,7 +78,8 @@ proc narrow(w: openArray[uint16]): string =
   var i = 0
   while i < w.len and w[i] != 0:
     var c = uint32(w[i])
-    if c in 0xD800'u32 .. 0xDBFF'u32 and i + 1 < w.len:
+    if c in 0xD800'u32 .. 0xDBFF'u32 and i + 1 < w.len and
+       w[i + 1] in 0xDC00'u16 .. 0xDFFF'u16:
       inc i
       c = 0x10000 + ((c - 0xD800) shl 10) + (uint32(w[i]) - 0xDC00)
     if c < 0x80: result.add char(c)

@@ -46,12 +46,12 @@ with any piped installer.
 
 ```sh
 # pick the version, or the directory, or skip the alias
-curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --version v0.4.0
+curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --version v0.5.0
 curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --dir /usr/local/bin
 curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --no-alias
 
 # Windows: pick the version, skip the alias, or uninstall
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1))) -Version v0.4.0
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1))) -Version v0.5.0
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1))) -NoAlias
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1))) -Uninstall
 
@@ -91,6 +91,7 @@ Intel Macs and other platforms without a prebuilt binary can build from source t
 boo                    # the intro, then a slow idle haunt; any key leaves the last frame behind
 boo -1                 # stop after the intro (the one for your .bashrc)
 boo -t slime           # pick a theme (or: random)
+boo --set-theme corgi  # make it the default
 boo --themes           # meet them all, yours included
 boo -t ./my.theme      # or any theme file
 boo --title "SPOOKY"   # make anything bleed: A-Z, 0-9, !
@@ -152,7 +153,8 @@ or run one from anywhere with `boofetch -t ./their.theme`. Every key is in
 
 ### Config
 
-`~/.config/boofetch/config` (Windows: `%APPDATA%\boofetch\config`):
+`~/.config/boofetch/config` (Windows: `%APPDATA%\boofetch\config`). `boofetch --set-theme NAME`
+writes the theme line for you and leaves the rest alone.
 
 ```ini
 theme = eldritch      # one of yours, a path to a .theme file, or random
