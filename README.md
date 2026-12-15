@@ -6,7 +6,7 @@
 
 **Your system info, served cursed.**
 An animated 80s-horror `fastfetch` that bleeds, drips, pools, glitches and haunts your
-terminal. It runs in about 1.5 MB of RAM.
+terminal. Six themes, six monsters, and you can make your own. It runs in about 1.5 MB of RAM.
 
 [![release](https://img.shields.io/github/v/release/Fruffel/boofetch?color=a80e1c&labelColor=1a0004&style=flat-square)](https://github.com/Fruffel/boofetch/releases/latest)
 [![license](https://img.shields.io/github/license/Fruffel/boofetch?color=a80e1c&labelColor=1a0004&style=flat-square)](LICENSE)
@@ -46,7 +46,7 @@ with any piped installer.
 
 ```sh
 # pick the version, or the directory, or skip the alias
-curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --version v0.2.0
+curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --version v0.3.0
 curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --dir /usr/local/bin
 curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --no-alias
 
@@ -91,21 +91,25 @@ Intel Macs and other platforms without a prebuilt binary can build from source t
 boo                    # the intro, then a slow idle haunt; any key leaves the last frame behind
 boo -1                 # stop after the intro (the one for your .bashrc)
 boo -t slime           # pick a theme (or: random)
-boo --themes           # meet them all
+boo --themes           # meet them all, yours included
+boo -t ./my.theme      # or any theme file
 boo --title "SPOOKY"   # make anything bleed: A-Z, 0-9, !
 boo -d 1               # shorter intro; the whole timeline compresses
 boo -s                 # just the final frame (automatic when piped)
 ```
 
-After the intro it doesn't just stop. A drop falls from the ceiling now and then, the eyes
-breathe, the heart monitor keeps scrolling, lightning cracks every so often, and one letter
-of your specs glitches for a single frame. Press any key and it settles, leaving the final
-frame in your scrollback with your prompt under it.
+After the intro it doesn't just stop. The monster keeps going: the skull weeps, the drum
+bubbles, the ghost drifts, the TV flickers, the eye watches you and the demon smoulders. The
+heart monitor keeps scrolling, lightning cracks every so often, and one letter of your specs
+glitches for a single frame. Press any key and it settles, leaving the final frame in your
+scrollback with your prompt under it.
 
 ## Six ways to die
 
 <div align="center">
-<img src="assets/themes.png" alt="all six themes side by side" width="860">
+<img src="assets/figures.gif" alt="the six figures idling: a weeping skull, a ghost, a tentacled eye, a demon, a bubbling waste drum and a TV full of static" width="640">
+<br><br>
+<img src="assets/themes.png" alt="all six themes side by side, with their system readouts" width="860">
 </div>
 
 | theme | what haunts it | vibe | labels you'll meet |
@@ -165,7 +169,7 @@ boofetch is small on purpose.
 | | boofetch | fastfetch |
 |---|---|---|
 | peak memory (RSS) | **~1.5 MB** (same as `/usr/bin/true`) | ~16.5 MB |
-| binary | ~900 KB, static, no deps | ~2 MB + libs |
+| binary | ~1.1 MB, static, no deps (macOS: 290 KB) | ~2 MB + libs |
 | child processes | **0**, on every platform | |
 | idle CPU | under 1% at 15 fps | n/a |
 
@@ -182,12 +186,17 @@ boofetch is small on purpose.
 - **No allocations in the frame loop.** Each frame is built in a single reused buffer and goes
   out in one `write()`. Colors are only emitted when they change, and lines that didn't change
   since the last frame are skipped entirely.
-- **Real(ish) physics.** The skull panel is a falling-sand fluid sim: 30×34 cells, two
-  half-block pixels per terminal cell, truecolor. The fluid has viscosity, soaks into the bone
-  it touches, and darkens as it dries. Tears are drips that stain the cheekbones and then let
-  go. Title drips grow, accelerate, shed drops and eventually evaporate. The heart monitor is
-  a braille ECG whose rate follows your load average.
-- **Plays nice.** It adapts to the terminal width (with skull, title only, then plain text),
+- **Real(ish) physics.** The left panel is a falling-sand fluid sim: 30×34 cells, two
+  half-block pixels per terminal cell, truecolor. The fluid has viscosity, soaks into what it
+  touches, and darkens as it dries. Tears are drips that travel through the figure, staining
+  it, and pour out the other side. Title drips grow, accelerate, shed drops and eventually
+  evaporate. The heart monitor is a braille ECG whose rate follows your load average.
+- **Six monsters, one engine.** Each figure is pixel art plus its own motion: the ghost and
+  the tentacles are restamped into the sim every frame, so fluid runs off them as they move.
+  Embers, bubbles and wisps are a tiny particle layer on top.
+- **Themes are text files**, the built-ins included. They're parsed and checked at compile
+  time, so a broken built-in theme fails the build, while yours are loaded and checked at run time.
+- **Plays nice.** It adapts to the terminal width (with the figure, title only, then plain text),
   falls back to a static frame when the terminal is too short or output is piped, quits
   cleanly on Ctrl-C or a resize, and always gives you your cursor back.
 
@@ -197,9 +206,13 @@ Linux, because macOS and Windows keep it behind admin rights.
 
 ## Contribute a nightmare
 
-New themes are the best PRs: one `Theme(...)` entry in [`src/themes.nim`](src/themes.nim).
-See [CONTRIBUTING.md](CONTRIBUTING.md). Found a real bug that's scarier than the themes?
-[Report it privately](SECURITY.md).
+New themes are the best PRs: one file in [`themes/`](themes), described in
+[docs/themes.md](docs/themes.md). New figures are welcome too. See
+[CONTRIBUTING.md](CONTRIBUTING.md). Working with an AI agent? Point it at
+[AGENTS.md](AGENTS.md), which walks it through making a theme, including rendering one to
+check its own work.
+
+Found a real bug that's scarier than the themes? [Report it privately](SECURITY.md).
 
 <sub>Built in [Nim](https://nim-lang.org). It was originally going to be written in
 [Blood](https://blood-lang.org), but that compiler hadn't risen from the grave yet. MIT licensed.</sub>

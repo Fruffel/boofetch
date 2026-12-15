@@ -4,6 +4,7 @@
     uv run --with pillow scripts/preview.py -t ./my.theme --gif 6    # 6 s of animation → .gif
     uv run --with pillow scripts/preview.py -t vhs --sheet 8         # 8 frames side by side → .png
     uv run --with pillow scripts/preview.py --gallery -o assets/themes.png --anonymize
+    uv run --with pillow scripts/preview.py --gallery --gif 4 -o assets/figures.gif   # every figure, idling
 
 It runs bin/boofetch (build it first: mise run build) in a pseudo-terminal of a fixed size,
 reads the escape codes it writes, and draws them. Linux and macOS.
@@ -152,6 +153,36 @@ def main():
         here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "themes")
         names = sorted(f[:-6] for f in os.listdir(here) if f.endswith(".theme"))
         names.remove("blood"); names.insert(0, "blood")
+        if a.gif:
+            # just the figures, idling side by side: crop each frame to the left panel
+            box = (12 + 1 * CW, 8 + 8 * CH, 12 + 33 * CW, 8 + 25 * CH)
+            clips = []
+            for n in names:
+                imgs = list(frames(run([exe, "-t", n], 3 + a.gif)))[1:]
+                clips.append([im.crop(box) for im in imgs[84:]])    # past the 84-frame intro
+            count = min(len(c) for c in clips)
+            w, h = clips[0][0].size
+            cols = 3
+            out_frames = []
+            for f in range(count):
+                sheet = Image.new("RGB", (w * cols, (h + 26) * -(-len(clips) // cols)), BG)
+                d = ImageDraw.Draw(sheet)
+                for i, (n, c) in enumerate(zip(names, clips)):
+                    x, y = (i % cols) * w, (i // cols) * (h + 26)
+                    d.text((x + 14, y + 6), n, font=BOLD, fill=(150, 140, 140))
+                    sheet.paste(c[f], (x, y + 26))
+                out_frames.append(sheet.resize((sheet.width * 2 // 3, sheet.height * 2 // 3), Image.LANCZOS))
+            # one palette for every frame, from a few frames stacked: six themes' colors stay put
+            picks = out_frames[::max(1, len(out_frames) // 6)]
+            stack = Image.new("RGB", (picks[0].width, picks[0].height * len(picks)))
+            for i, im in enumerate(picks): stack.paste(im, (0, i * im.height))
+            pal = stack.quantize(colors=256, method=Image.Quantize.MEDIANCUT)
+            out_frames = [im.quantize(palette=pal, dither=Image.Dither.NONE) for im in out_frames]
+            out = a.out or "figures.gif"
+            out_frames[0].save(out, save_all=True, append_images=out_frames[1:], duration=66,
+                               loop=0, optimize=True)
+            print(out)
+            return
         shots = [list(frames(run([exe, "-s", "-t", n], 0)))[-1] for n in names]
         w, h = shots[0].size
         cols = 2
