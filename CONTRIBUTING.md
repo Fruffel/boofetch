@@ -5,7 +5,7 @@ PRs are welcome, especially **new themes**. A theme is one `Theme(...)` entry in
 temperature moods, a handful of taglines and a fluid viscosity. Copy an existing one and go wild.
 
 ```sh
-mise install        # installs the pinned Nim
+mise install        # installs the pinned Nim (and zig, for cross builds)
 mise run build      # → bin/boofetch
 ./bin/boofetch -t yourtheme
 ./bin/boofetch --themes
@@ -17,5 +17,5 @@ Ground rules:
 - No allocations in the frame loop.
 - Keep it original: no characters, logos or quotes lifted from real films.
 
-Workflows on PRs from first-time and outside contributors only run after a maintainer approves them.
-Every change to `main` goes through a reviewed PR.
+There's no CI: the maintainer reviews every PR and builds it locally on all targets
+(`mise run dist`). Every change to `main` goes through a reviewed PR.

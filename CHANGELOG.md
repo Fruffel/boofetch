@@ -1,7 +1,7 @@
 # Changelog
 
-Each `## vX.Y.Z` section below is published as that release's notes. The release
-workflow refuses to publish a tag that has no section here.
+Each `## vX.Y.Z` section below is published as that release's notes; `scripts/release.sh`
+refuses to publish a tag that has no section here.
 
 ## v0.3.0
 

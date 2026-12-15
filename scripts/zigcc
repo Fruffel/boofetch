@@ -1,0 +1,3 @@
+#!/bin/sh
+# Nim calls this as its C compiler/linker for cross builds; ZIG_TARGET picks the platform.
+exec zig cc -target "${ZIG_TARGET:?set ZIG_TARGET}" "$@"

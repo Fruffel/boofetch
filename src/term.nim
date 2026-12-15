@@ -3,16 +3,17 @@
 
 when defined(windows):
   const WIN = "<windows.h>"
+  type DWORD = culong              # unsigned long: 32-bit on Windows
   var
-    STD_OUTPUT_HANDLE {.importc, header: WIN.}: uint32
-    STD_INPUT_HANDLE {.importc, header: WIN.}: uint32
-  proc GetStdHandle(n: uint32): pointer {.importc, header: WIN.}
-  proc GetConsoleMode(h: pointer; m: ptr uint32): int32 {.importc, header: WIN.}
-  proc SetConsoleMode(h: pointer; m: uint32): int32 {.importc, header: WIN.}
-  proc GetConsoleOutputCP(): uint32 {.importc, header: WIN.}
-  proc SetConsoleOutputCP(cp: uint32): int32 {.importc, header: WIN.}
-  proc WriteFile(h: pointer; buf: pointer; n: uint32; written: ptr uint32; ov: pointer): int32 {.importc, header: WIN.}
-  proc WaitForSingleObject(h: pointer; ms: uint32): uint32 {.importc, header: WIN.}
+    STD_OUTPUT_HANDLE {.importc, header: WIN.}: DWORD
+    STD_INPUT_HANDLE {.importc, header: WIN.}: DWORD
+  proc GetStdHandle(n: DWORD): pointer {.importc, header: WIN.}
+  proc GetConsoleMode(h: pointer; m: ptr DWORD): int32 {.importc, header: WIN.}
+  proc SetConsoleMode(h: pointer; m: DWORD): int32 {.importc, header: WIN.}
+  proc GetConsoleOutputCP(): cuint {.importc, header: WIN.}
+  proc SetConsoleOutputCP(cp: cuint): int32 {.importc, header: WIN.}
+  proc WriteFile(h: pointer; buf: pointer; n: DWORD; written: ptr DWORD; ov: pointer): int32 {.importc, header: WIN.}
+  proc WaitForSingleObject(h: pointer; ms: DWORD): DWORD {.importc, header: WIN.}
   proc FlushConsoleInputBuffer(h: pointer): int32 {.importc, header: WIN.}
   proc GetTickCount64(): uint64 {.importc, header: WIN.}
   proc kbhit(): cint {.importc: "_kbhit", header: "<conio.h>".}
@@ -20,14 +21,15 @@ when defined(windows):
 
   var
     outH, inH: pointer
-    origOutMode, origCP: uint32
+    origOutMode: DWORD
+    origCP: cuint
     outConsole, inConsole: bool
 
   proc termInit*() =
     ## Switch the console to UTF-8 and ANSI escape processing; termRestore undoes it.
     outH = GetStdHandle(STD_OUTPUT_HANDLE)
     inH = GetStdHandle(STD_INPUT_HANDLE)
-    var m: uint32
+    var m: DWORD
     outConsole = GetConsoleMode(outH, addr origOutMode) != 0
     inConsole = GetConsoleMode(inH, addr m) != 0
     origCP = GetConsoleOutputCP()
@@ -41,8 +43,8 @@ when defined(windows):
   proc writeAll*(p: pointer; n: int) =
     var off = 0
     while off < n:
-      var w: uint32
-      if WriteFile(outH, cast[pointer](cast[uint](p) + uint(off)), uint32(n - off), addr w, nil) == 0 or w == 0:
+      var w: DWORD
+      if WriteFile(outH, cast[pointer](cast[uint](p) + uint(off)), DWORD(n - off), addr w, nil) == 0 or w == 0:
         break
       off += int(w)
 
@@ -62,7 +64,7 @@ when defined(windows):
         return 1
       let now = GetTickCount64()
       if now >= deadline: return 0
-      if WaitForSingleObject(inH, uint32(deadline - now)) != 0: return 0
+      if WaitForSingleObject(inH, DWORD(deadline - now)) != 0: return 0
       if kbhit() == 0: discard FlushConsoleInputBuffer(inH)   # mouse/focus noise
 
   proc installResizeHandler*() = discard

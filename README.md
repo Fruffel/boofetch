@@ -9,7 +9,6 @@ An animated 80s-horror `fastfetch` that bleeds, drips, pools, glitches and haunt
 terminal. It runs in about 1.5 MB of RAM.
 
 [![release](https://img.shields.io/github/v/release/Fruffel/boofetch?color=a80e1c&labelColor=1a0004&style=flat-square)](https://github.com/Fruffel/boofetch/releases/latest)
-[![ci](https://img.shields.io/github/actions/workflow/status/Fruffel/boofetch/ci.yml?branch=main&label=ci&color=a80e1c&labelColor=1a0004&style=flat-square)](https://github.com/Fruffel/boofetch/actions/workflows/ci.yml)
 [![license](https://img.shields.io/github/license/Fruffel/boofetch?color=a80e1c&labelColor=1a0004&style=flat-square)](LICENSE)
 ![platforms](https://img.shields.io/badge/linux%20%C2%B7%20macOS%20%C2%B7%20windows-a80e1c?labelColor=1a0004&style=flat-square)
 
@@ -73,10 +72,14 @@ curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | 
 
 ```sh
 git clone https://github.com/Fruffel/boofetch && cd boofetch
-mise install        # the pinned Nim compiler
+mise install        # the pinned Nim compiler, plus zig for cross builds
 mise run install    # release build → ~/.local/bin/boofetch + boo
-mise run build-windows   # cross-compile boofetch.exe (needs mingw-w64)
+mise run dist       # every release target, cross-compiled from one Linux box
 ```
+
+Cross builds use Nim's own `--os`/`--cpu` switches with `zig cc` as the C compiler. That gets
+you a static Linux arm64 binary, a Windows `.exe` and a macOS arm64 binary without any SDK or
+system packages. The macOS binary links nothing but libSystem and loads its frameworks at runtime.
 
 Intel Macs and other platforms without a prebuilt binary can build from source this way.
 

@@ -2,12 +2,12 @@
 
 import std/[times, math]
 
-{.passL: "-framework IOKit -framework CoreFoundation -framework CoreGraphics".}
-
+# The frameworks are loaded at runtime from their fixed system paths instead of linked:
+# that way boofetch cross-compiles from Linux with zig and needs no Apple SDK.
 const
-  CF = "<CoreFoundation/CoreFoundation.h>"
-  IOK = "<IOKit/IOKitLib.h>"
-  CG = "<CoreGraphics/CoreGraphics.h>"
+  CF = "/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation"
+  IOK = "/System/Library/Frameworks/IOKit.framework/IOKit"
+  CG = "/System/Library/Frameworks/CoreGraphics.framework/CoreGraphics"
   MACH = "<mach/mach.h>"
   Utf8 = 0x08000100'u32            # kCFStringEncodingUTF8
   SInt64 = 4                       # kCFNumberSInt64Type
@@ -15,31 +15,31 @@ const
 proc sysctlbyname(name: cstring; oldp: pointer; oldlenp: ptr csize_t; newp: pointer;
                   newlen: csize_t): cint {.importc, header: "<sys/sysctl.h>".}
 
-proc CFStringCreateWithCString(a: pointer; s: cstring; enc: uint32): pointer {.importc, header: CF.}
-proc CFRelease(p: pointer) {.importc, header: CF.}
-proc CFGetTypeID(p: pointer): culong {.importc, header: CF.}
-proc CFStringGetTypeID(): culong {.importc, header: CF.}
-proc CFDataGetTypeID(): culong {.importc, header: CF.}
-proc CFNumberGetTypeID(): culong {.importc, header: CF.}
-proc CFBooleanGetTypeID(): culong {.importc, header: CF.}
-proc CFStringGetCString(s: pointer; buf: cstring; size: clong; enc: uint32): uint8 {.importc, header: CF.}
-proc CFDataGetLength(d: pointer): clong {.importc, header: CF.}
-proc CFDataGetBytePtr(d: pointer): ptr UncheckedArray[uint8] {.importc, header: CF.}
-proc CFNumberGetValue(n: pointer; t: clong; v: pointer): uint8 {.importc, header: CF.}
-proc CFBooleanGetValue(b: pointer): uint8 {.importc, header: CF.}
+proc CFStringCreateWithCString(a: pointer; s: cstring; enc: uint32): pointer {.importc, dynlib: CF.}
+proc CFRelease(p: pointer) {.importc, dynlib: CF.}
+proc CFGetTypeID(p: pointer): culong {.importc, dynlib: CF.}
+proc CFStringGetTypeID(): culong {.importc, dynlib: CF.}
+proc CFDataGetTypeID(): culong {.importc, dynlib: CF.}
+proc CFNumberGetTypeID(): culong {.importc, dynlib: CF.}
+proc CFBooleanGetTypeID(): culong {.importc, dynlib: CF.}
+proc CFStringGetCString(s: pointer; buf: cstring; size: clong; enc: uint32): uint8 {.importc, dynlib: CF.}
+proc CFDataGetLength(d: pointer): clong {.importc, dynlib: CF.}
+proc CFDataGetBytePtr(d: pointer): ptr UncheckedArray[uint8] {.importc, dynlib: CF.}
+proc CFNumberGetValue(n: pointer; t: clong; v: pointer): uint8 {.importc, dynlib: CF.}
+proc CFBooleanGetValue(b: pointer): uint8 {.importc, dynlib: CF.}
 
-proc IOServiceMatching(name: cstring): pointer {.importc, header: IOK.}
-proc IOServiceGetMatchingService(port: cuint; matching: pointer): cuint {.importc, header: IOK.}
-proc IORegistryEntryFromPath(port: cuint; path: cstring): cuint {.importc, header: IOK.}
-proc IORegistryEntryCreateCFProperty(e: cuint; key: pointer; a: pointer; opts: cuint): pointer {.importc, header: IOK.}
-proc IOObjectRelease(o: cuint): cint {.importc, header: IOK.}
+proc IOServiceMatching(name: cstring): pointer {.importc, dynlib: IOK.}
+proc IOServiceGetMatchingService(port: cuint; matching: pointer): cuint {.importc, dynlib: IOK.}
+proc IORegistryEntryFromPath(port: cuint; path: cstring): cuint {.importc, dynlib: IOK.}
+proc IORegistryEntryCreateCFProperty(e: cuint; key: pointer; a: pointer; opts: cuint): pointer {.importc, dynlib: IOK.}
+proc IOObjectRelease(o: cuint): cint {.importc, dynlib: IOK.}
 
-proc CGGetActiveDisplayList(maxN: uint32; ids: ptr uint32; count: ptr uint32): int32 {.importc, header: CG.}
-proc CGDisplayCopyDisplayMode(id: uint32): pointer {.importc, header: CG.}
-proc CGDisplayModeGetPixelWidth(m: pointer): csize_t {.importc, header: CG.}
-proc CGDisplayModeGetPixelHeight(m: pointer): csize_t {.importc, header: CG.}
-proc CGDisplayModeGetRefreshRate(m: pointer): cdouble {.importc, header: CG.}
-proc CGDisplayModeRelease(m: pointer) {.importc, header: CG.}
+proc CGGetActiveDisplayList(maxN: uint32; ids: ptr uint32; count: ptr uint32): int32 {.importc, dynlib: CG.}
+proc CGDisplayCopyDisplayMode(id: uint32): pointer {.importc, dynlib: CG.}
+proc CGDisplayModeGetPixelWidth(m: pointer): csize_t {.importc, dynlib: CG.}
+proc CGDisplayModeGetPixelHeight(m: pointer): csize_t {.importc, dynlib: CG.}
+proc CGDisplayModeGetRefreshRate(m: pointer): cdouble {.importc, dynlib: CG.}
+proc CGDisplayModeRelease(m: pointer) {.importc, dynlib: CG.}
 
 type VmStats {.importc: "vm_statistics64_data_t", header: MACH.} = object
   wire_count, compressor_page_count, internal_page_count, purgeable_count: uint32

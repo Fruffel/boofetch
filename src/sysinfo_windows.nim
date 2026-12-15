@@ -10,6 +10,8 @@ const
   DisplayClass = "SYSTEM\\CurrentControlSet\\Control\\Class\\{4d36e968-e325-11ce-bfc1-08002be10318}\\"
 
 type
+  DWORD = culong                   # unsigned long: 32-bit on Windows, and clang wants the exact type
+  HKEY {.importc, header: WIN.} = pointer
   ULargeInt {.importc: "ULARGE_INTEGER", header: WIN.} = object
     QuadPart: uint64
   MemStatus {.importc: "MEMORYSTATUSEX", header: WIN.} = object
@@ -31,26 +33,26 @@ type
 var
   HKLM {.importc: "HKEY_LOCAL_MACHINE", header: WIN.}: pointer
   HKCU {.importc: "HKEY_CURRENT_USER", header: WIN.}: pointer
-  ENUM_CURRENT_SETTINGS {.importc, header: WIN.}: uint32
+  ENUM_CURRENT_SETTINGS {.importc, header: WIN.}: DWORD
 
-proc RegGetValueW(key: pointer; sub, val: ptr uint16; flags: uint32; typ: ptr uint32;
-                  data: pointer; size: ptr uint32): int32 {.importc, header: WIN.}
-proc RegOpenKeyExW(key: pointer; sub: ptr uint16; opts, sam: uint32; res: ptr pointer): int32 {.importc, header: WIN.}
+proc RegGetValueW(key: pointer; sub, val: ptr uint16; flags: DWORD; typ: ptr DWORD;
+                  data: pointer; size: ptr DWORD): int32 {.importc, header: WIN.}
+proc RegOpenKeyExW(key: pointer; sub: ptr uint16; opts, sam: DWORD; res: ptr HKEY): int32 {.importc, header: WIN.}
 proc RegQueryInfoKeyW(key: pointer; cls: ptr uint16; clsLen, reserved, subKeys, maxSubLen,
-                      maxClsLen, values, maxValNameLen, maxValLen, secDesc: ptr uint32;
+                      maxClsLen, values, maxValNameLen, maxValLen, secDesc: ptr DWORD;
                       lastWrite: pointer): int32 {.importc, header: WIN.}
 proc RegCloseKey(key: pointer): int32 {.importc, header: WIN.}
 proc GlobalMemoryStatusEx(m: ptr MemStatus): int32 {.importc, header: WIN.}
 proc GetSystemPowerStatus(p: ptr PowerStatus): int32 {.importc, header: WIN.}
 proc GetTickCount64(): uint64 {.importc, header: WIN.}
 proc GetDiskFreeSpaceExW(dir: ptr uint16; avail, total, free: ptr ULargeInt): int32 {.importc, header: WIN.}
-proc EnumDisplayDevicesW(dev: ptr uint16; i: uint32; dd: ptr DisplayDevice; flags: uint32): int32 {.importc, header: WIN.}
-proc EnumDisplaySettingsW(dev: ptr uint16; mode: uint32; dm: ptr DevMode): int32 {.importc, header: WIN.}
-proc CreateToolhelp32Snapshot(flags, pid: uint32): pointer {.importc, header: "<tlhelp32.h>".}
+proc EnumDisplayDevicesW(dev: ptr uint16; i: DWORD; dd: ptr DisplayDevice; flags: DWORD): int32 {.importc, header: WIN.}
+proc EnumDisplaySettingsW(dev: ptr uint16; mode: DWORD; dm: ptr DevMode): int32 {.importc, header: WIN.}
+proc CreateToolhelp32Snapshot(flags, pid: DWORD): pointer {.importc, header: "<tlhelp32.h>".}
 proc Process32FirstW(h: pointer; e: ptr ProcEntry): int32 {.importc, header: "<tlhelp32.h>".}
 proc Process32NextW(h: pointer; e: ptr ProcEntry): int32 {.importc, header: "<tlhelp32.h>".}
 proc CloseHandle(h: pointer): int32 {.importc, header: WIN.}
-proc GetCurrentProcessId(): uint32 {.importc, header: WIN.}
+proc GetCurrentProcessId(): DWORD {.importc, header: WIN.}
 
 proc wide(s: string): seq[uint16] =
   ## UTF-8 → NUL-terminated UTF-16.
@@ -92,25 +94,25 @@ proc narrow(w: openArray[uint16]): string =
 
 proc regStr(root: pointer; sub, name: string): string =
   var buf: array[512, uint16]
-  var size = uint32(sizeof(buf))
+  var size = DWORD(sizeof(buf))
   var s = wide(sub)
   var n = wide(name)
   if RegGetValueW(root, addr s[0], addr n[0], RegSz, nil, addr buf[0], addr size) == 0:
     result = narrow(buf).strip()
 
 proc regDword(root: pointer; sub, name: string): int64 =
-  var v: uint32
-  var size = uint32(sizeof(v))
+  var v: DWORD
+  var size = DWORD(sizeof(v))
   var s = wide(sub)
   var n = wide(name)
   if RegGetValueW(root, addr s[0], addr n[0], RegDword, nil, addr v, addr size) == 0: int64(v)
   else: -1
 
 proc subkeyCount(root: pointer; sub: string): int =
-  var h: pointer
+  var h: HKEY
   var s = wide(sub)
   if RegOpenKeyExW(root, addr s[0], 0, KeyRead, addr h) != 0: return 0
-  var n: uint32
+  var n: DWORD
   if RegQueryInfoKeyW(h, nil, nil, nil, addr n, nil, nil, nil, nil, nil, nil, nil) == 0:
     result = int(n)
   discard RegCloseKey(h)
@@ -119,7 +121,7 @@ proc ancestors(): seq[string] =
   ## Executable names of our parent, grandparent, ... (lowercase).
   let snap = CreateToolhelp32Snapshot(2, 0)          # TH32CS_SNAPPROCESS
   if snap == nil or cast[int](snap) == -1: return
-  var procs: seq[(uint32, uint32, string)]
+  var procs: seq[(DWORD, DWORD, string)]
   var e: ProcEntry
   e.dwSize = uint32(sizeof(ProcEntry))
   if Process32FirstW(snap, addr e) != 0:
@@ -129,7 +131,7 @@ proc ancestors(): seq[string] =
   discard CloseHandle(snap)
   var pid = GetCurrentProcessId()
   for _ in 0 .. 8:
-    var parent = 0'u32
+    var parent: DWORD = 0
     for (p, pp, _) in procs:
       if p == pid: parent = pp
     if parent == 0: break
@@ -178,9 +180,9 @@ proc probe*(): SysInfo =
       result.gpus.add g
 
   var dd: DisplayDevice
-  for i in 0'u32 .. 15:
+  for i in 0 .. 15:
     dd.cb = uint32(sizeof(DisplayDevice))
-    if EnumDisplayDevicesW(nil, i, addr dd, 0) == 0: break
+    if EnumDisplayDevicesW(nil, DWORD(i), addr dd, 0) == 0: break
     if (dd.StateFlags and 1) == 0: continue          # not attached to the desktop
     var dm: DevMode
     dm.dmSize = uint16(sizeof(DevMode))
