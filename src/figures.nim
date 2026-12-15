@@ -98,6 +98,54 @@ const
     "...#vvvvvvvv", "...#v#v#v#v#", "...#vvvvvvvv", "....#v#v#v#v",
     "....########", ".....#######", "......######", "........####"]
 
+  # a rabid corgi, side on, snarling; it pants, flicks an ear, wiggles its stump and
+  # foams at the mouth. `s` is its pale bib, legs and fangs
+  CorgiBase = [
+    ".................#...#......",
+    "................##..##......",
+    "................#d#.#d#.....",
+    "...............##d#.#dd#....",
+    "...............##dd##dd#....",
+    "...............#########....",
+    "..............###########...",
+    "..............##dd#ee######.",
+    "..............####ee#######d",
+    "..#.##############ss########",
+    ".##################sssssssss",
+    "###################sdsdddsd.",
+    "##################ssddddddd.",
+    "##################ssdsddsd..",
+    "##################ssssssss..",
+    "###################ssssss...",
+    ".################sssssss....",
+    ".################sssssss....",
+    "..###dd#######dd##sssss.....",
+    "...###.##.........ss.ss.....",
+    "...##..##.........ss.ss.....",
+    "...##..##.........ss.ss.....",
+    "..###.###........sss.sss...."]
+
+proc patch(art: openArray[string]; x0, y0: int; rows: openArray[string]): seq[string] =
+  ## A copy of `art` with `rows` written over it at (x0, y0), spaces included.
+  result = @art
+  for r, row in rows:
+    for c, ch in row: result[y0 + r][x0 + c] = ch
+
+proc corgiPose(jaw, ear, wag: bool): seq[string] =
+  result = @CorgiBase
+  if jaw:                          # panting: the jaw drops a row
+    result = result.patch(18, 12, ["ssddddddd.", "ssddddddd.", "ssdsddsd..", "ssssssss.."])
+  if ear:                          # the far ear flicks back
+    result = result.patch(15, 0, ["....", "....", "##..", "#dd#", "##dd"])
+  if wag:                          # the stump wiggles
+    result = result.patch(0, 8, ["..#.", "..##"])
+
+const
+  CorgiArts = [corgiPose(false, false, false), corgiPose(true, false, false),
+               corgiPose(false, true, false), corgiPose(true, true, false),
+               corgiPose(false, false, true), corgiPose(true, false, true),
+               corgiPose(false, true, true), corgiPose(true, true, true)]
+
 proc cellFor(ch: char): uint8 =
   case ch
   of '#': cBone
@@ -199,6 +247,13 @@ proc setupFigure(s: var Scene) =
     for mx in [9, 14]:             # lava spills over its jaw
       s.fig.drips.add Drip(x: s.ox + mx, y0: s.oy + 21, maxLen: 99, tear: true,
                            head: float32(s.oy + 21))
+  of figCorgi:
+    s.ox = 1; s.oy = 7; s.artH = CorgiBase.len
+    s.fig.stainable = false        # it fidgets
+    s.stamp(CorgiArts[0], s.ox, s.oy)
+    for (x, y, rate) in [(26, 11, 0.55'f32), (25, 14, 0.35'f32)]:   # it foams at the mouth
+      s.spouts.add Spout(x: s.ox + x, y: s.oy + y, jitter: 1, start: at(10), stop: -1,
+                         rate: rate, idleRate: rate / 9, follow: true)
 
 # ───────────────────────────── motion ─────────────────────────────────
 
@@ -273,6 +328,18 @@ proc updateFigure(s: var Scene; dt: float32) =
     if s.fadeT > 0: s.fadeT -= dt
     elif s.idle and chance(0.004): s.fadeT = 0.8
   of figEye: s.moveEye(dt)
+  of figCorgi:
+    # it pants, faster while the intro is on; an ear flicks and the stump wags now and then
+    let jaw = int(s.time * (if s.idle: 3.0 else: 6.0)) mod 2
+    if s.earT > 0: s.earT -= dt
+    elif chance(if s.idle: 0.006 else: 0.02): s.earT = 0.25
+    if s.wagT > 0: s.wagT -= dt
+    elif chance(if s.idle: 0.004 else: 0.01): s.wagT = 1.2
+    let wag = if s.wagT > 0: int(s.time * 10) mod 2 else: 0
+    let pose = jaw + (if s.earT > 0: 2 else: 0) + wag * 4
+    if pose != s.pose:
+      s.pose = pose; s.bob = jaw   # the foam drops with the jaw
+      s.unstamp(); s.stamp(CorgiArts[pose], s.ox, s.oy)
   of figTv:
     s.trackY += 0.45
     if s.trackY > float32(s.oy + 19): s.trackY = float32(s.oy + 6)
@@ -318,6 +385,11 @@ proc updateFigure(s: var Scene; dt: float32) =
     if chance(if s.idle: 0.07 else: 0.2):
       s.spark(skWisp, float32(s.ox + 3 + rndi(14)), float32(s.oy + s.bob + rndi(6)),
               (rndf() - 0.5) * 0.06, -0.15 - rndf() * 0.15, 25 + rndf() * 30)
+  of figCorgi:                     # flies find it
+    var flies = 0
+    for p in s.sparks: (if p.kind == skFly: inc flies)
+    if f > int(20 * s.k) and flies < 3 and chance(0.03):
+      s.spark(skFly, float32(s.ox + 20 + rndi(6)), 0, 0, 0.3, 300 + rndf() * 400)
   of figDemon:
     if f > int(6 * s.k) and chance(if s.idle: 0.25 else: 0.6):
       let pick = rndi(10)
@@ -354,6 +426,13 @@ proc updateFigure(s: var Scene; dt: float32) =
       p.y += p.vy
       p.vy *= 0.98
     of skPop: discard
+    of skFly:                      # buzzes about the head, never lands
+      let hx = float32(s.ox + 22) - p.x
+      let hy = float32(s.oy + 4) - p.y
+      p.vx = clamp(p.vx * 0.85 + (rndf() - 0.5) * 0.9 + hx * 0.02, -1.2, 1.2)
+      p.vy = clamp(p.vy * 0.85 + (rndf() - 0.5) * 0.7 + hy * 0.02, -0.9, 0.9)
+      p.x += p.vx; p.y += p.vy
+      if p.y < 0: p.y = 0
     if p.life <= 0 or p.y < 0 or p.x < 0 or p.x >= float32(c.w): s.sparks.del(i)
     else: inc i
 
@@ -368,6 +447,7 @@ proc updateFigure(s: var Scene; dt: float32) =
       of skBubble: rgb(th.fresh).toward(0.6, th.wet)
       of skPop: rgb(th.wet)
       of skWisp: mixc(th.dry, th.wet, t)
+      of skFly: mixc((0, 0, 0), th.value, 0.55)
       of skEmber:
         if t > 0.6: mixc(th.fresh, th.wet, (t - 0.6) / 0.4) else: mixc(th.dry, th.fresh, t / 0.6)
 
@@ -409,7 +489,12 @@ proc eyeCol(s: Scene; x, y, i: int): uint32 =
 
 proc screenCol(s: Scene; x, y, i: int): uint32 =
   ## The TV: dark, then a line that opens up, then static with a rolling tracking band.
+  ## The corgi's pale fur and fangs use this too.
   let th = s.th
+  if th.figure == figCorgi:
+    let pale = mixc(th.boneRim, th.value, 0.45)
+    let fade = clamp(float32(s.frame) / (12'f32 * s.k), 0'f32, 1'f32)
+    return mixc((0, 0, 0), pale.toC, fade * (1 - float32(y - s.oy) / float32(s.artH) * 0.5))
   let onAt = int(8 * s.k)
   let openAt = int(16 * s.k)
   let mid = float32(s.oy) + 12.5

@@ -12,7 +12,7 @@ type
   C* = tuple[r, g, b: int]
   Figure* = enum                   # what haunts the left panel, each with its own animation
     figSkull = "skull", figDrum = "drum", figGhost = "ghost", figTv = "tv", figEye = "eye",
-    figDemon = "demon"
+    figDemon = "demon", figCorgi = "corgi"
   FieldId* = enum
     fUser, fHost, fOs, fKernel, fUptime, fPkgs, fWm, fShell, fTerm, fCpu,
     fGpu1, fGpu2, fGpu3, fDisplay, fMem, fDisk, fBattery, fTemp, fPulse

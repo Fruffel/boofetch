@@ -2,7 +2,8 @@
 
 description         = Haunted house. Pale things that flow.
 
-# what haunts the left side, each with its own animation: skull, drum, ghost, tv, eye, demon
+# what haunts the left side, each with its own animation: skull, drum, ghost, tv, eye,
+# demon, corgi
 figure              = ghost
 
 # one character each: between label and value, and next to the heartbeat

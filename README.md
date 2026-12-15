@@ -6,7 +6,7 @@
 
 **Your system info, served cursed.**
 An animated 80s-horror `fastfetch` that bleeds, drips, pools, glitches and haunts your
-terminal. Six themes, six monsters, and you can make your own. It runs in about 1.5 MB of RAM.
+terminal. Seven themes, seven monsters, and you can make your own. It runs in about 1.5 MB of RAM.
 
 [![release](https://img.shields.io/github/v/release/Fruffel/boofetch?color=a80e1c&labelColor=1a0004&style=flat-square)](https://github.com/Fruffel/boofetch/releases/latest)
 [![license](https://img.shields.io/github/license/Fruffel/boofetch?color=a80e1c&labelColor=1a0004&style=flat-square)](LICENSE)
@@ -46,12 +46,12 @@ with any piped installer.
 
 ```sh
 # pick the version, or the directory, or skip the alias
-curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --version v0.3.0
+curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --version v0.4.0
 curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --dir /usr/local/bin
 curl -fsSL https://raw.githubusercontent.com/Fruffel/boofetch/main/install.sh | sh -s -- --no-alias
 
 # Windows: pick the version, skip the alias, or uninstall
-& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1))) -Version v0.3.0
+& ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1))) -Version v0.4.0
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1))) -NoAlias
 & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1))) -Uninstall
 
@@ -99,17 +99,17 @@ boo -s                 # just the final frame (automatic when piped)
 ```
 
 After the intro it doesn't just stop. The monster keeps going: the skull weeps, the drum
-bubbles, the ghost drifts, the TV flickers, the eye watches you and the demon smoulders. The
+bubbles, the ghost drifts, the TV flickers, the eye watches you, the demon smoulders and the corgi foams. The
 heart monitor keeps scrolling, lightning cracks every so often, and one letter of your specs
 glitches for a single frame. Press any key and it settles, leaving the final frame in your
 scrollback with your prompt under it.
 
-## Six ways to die
+## Seven ways to die
 
 <div align="center">
-<img src="assets/figures.gif" alt="the six figures idling: a weeping skull, a ghost, a tentacled eye, a demon, a bubbling waste drum and a TV full of static" width="640">
+<img src="assets/figures.gif" alt="the seven figures idling: a weeping skull, a rabid corgi, a ghost, a tentacled eye, a demon, a bubbling waste drum and a TV full of static" width="640">
 <br><br>
-<img src="assets/themes.png" alt="all six themes side by side, with their system readouts" width="860">
+<img src="assets/themes.png" alt="all seven themes side by side, with their system readouts" width="860">
 </div>
 
 | theme | what haunts it | vibe | labels you'll meet |
@@ -120,6 +120,7 @@ scrollback with your prompt under it.
 | `vhs` | a CRT full of static, with a face in it | Video nasty. Neon, tape hiss, banned in 14 distros. | STARRING · TAPE · TRACKING |
 | `eldritch` | an eye that watches you, on writhing tentacles | Cosmic horror. Purple ichor, too many eyes. | CULTIST · MANY EYES · SANITY *slipping* |
 | `inferno` | a demon spilling lava, embers rising | Hellfire. Lava that cools as it pools. | SINNER · MAGMA · HEAT *HELLFIRE* |
+| `corgi` | a rabid corgi that pants, foams and draws flies | Killer pet. Short legs, long teeth, foaming. | OWNER · BONES · ZOOMIES *panting* |
 
 Each theme has its own figure and animation, palette, labels, moods for your battery and
 CPU temperature, taglines, and fluid viscosity. Slime clings, and ectoplasm runs.
@@ -144,7 +145,7 @@ color.fluid = #ff2f92
 tagline = SWEET DREAMS, $USER
 ```
 
-Pick any figure (`skull`, `drum`, `ghost`, `tv`, `eye`, `demon`) and any colors. To share a
+Pick any figure (`skull`, `drum`, `ghost`, `tv`, `eye`, `demon`, `corgi`) and any colors. To share a
 theme, share the file: drop someone else's into your theme folder (`boofetch --themes-dir`),
 or run one from anywhere with `boofetch -t ./their.theme`. Every key is in
 **[docs/themes.md](docs/themes.md)**.
@@ -191,9 +192,9 @@ boofetch is small on purpose.
   touches, and darkens as it dries. Tears are drips that travel through the figure, staining
   it, and pour out the other side. Title drips grow, accelerate, shed drops and eventually
   evaporate. The heart monitor is a braille ECG whose rate follows your load average.
-- **Six monsters, one engine.** Each figure is pixel art plus its own motion: the ghost and
-  the tentacles are restamped into the sim every frame, so fluid runs off them as they move.
-  Embers, bubbles and wisps are a tiny particle layer on top.
+- **Seven monsters, one engine.** Each figure is pixel art plus its own motion: the ghost, the
+  corgi and the tentacles are restamped into the sim as they move, so fluid runs off them.
+  Embers, bubbles, wisps and flies are a tiny particle layer on top.
 - **Themes are text files**, the built-ins included. They're parsed and checked at compile
   time, so a broken built-in theme fails the build, while yours are loaded and checked at run time.
 - **Plays nice.** It adapts to the terminal width (with the figure, title only, then plain text),

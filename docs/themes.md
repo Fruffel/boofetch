@@ -55,7 +55,7 @@ below is required, and `--check-theme` lists the missing ones.
 | key | what it is | rules |
 |---|---|---|
 | `description` | one line in `--themes` | |
-| `figure` | what haunts the left side (see [Figures](#figures)) | `skull` `drum` `ghost` `tv` `eye` `demon` |
+| `figure` | what haunts the left side (see [Figures](#figures)) | `skull` `drum` `ghost` `tv` `eye` `demon` `corgi` |
 | `separator` | between each label and its value | one character |
 | `heart` | next to the heartbeat | one character |
 | `awake` | after the uptime: "4h 12m *without sleep*" | |
@@ -102,6 +102,7 @@ Each figure has its own art and its own motion. Any theme can use any figure.
 | `tv` | A CRT on legs. It powers on as a line, then shows static with a rolling tracking band, and a face shows through now and then. Fluid seeps out from under the screen, and the picture tears sideways. |
 | `eye` | A huge eye with a slit pupil. It opens, looks around, blinks, and drips from writhing tentacles. |
 | `demon` | A horned skull with burning eyes. Lava spills over its teeth, and embers rise from its horns and from the pool. |
+| `corgi` | A rabid corgi, side on, snarling. It pants, flicks an ear and wiggles its stump. It foams at the mouth, and flies buzz around its head. |
 
 The figure's colors all come from the palette, so the same figure looks completely
 different in another theme. The drum in `slime` is olive with a green trefoil; give it

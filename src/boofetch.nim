@@ -5,8 +5,8 @@
 ## lines that did not change are skipped, and the result goes out in one write().
 ##
 ## The left panel is a small falling-sand fluid sim around a figure that each theme picks
-## (a skull, a leaking drum, a ghost, a TV, an eye, a demon; see figures.nim): something
-## pours, drips and pools there. After the intro it keeps going quietly until a key.
+## (a skull, a leaking drum, a ghost, a TV, an eye, a demon, a corgi; see figures.nim):
+## something pours, drips and pools there. After the intro it keeps going quietly until a key.
 
 import std/[os, strutils, monotimes, times, math]
 from std/unicode import runeLenAt, runeLen, Rune, add
@@ -14,7 +14,7 @@ from std/terminal import terminalWidth, terminalHeight
 import themes, sysinfo, term
 
 const
-  Version = "0.3.0"
+  Version = "0.4.0"
   IntroFps = 30
   IdleFps = 15
   NoColor = 0xFFFF_FFFF'u32        # "transparent": leave the terminal background
@@ -305,7 +305,7 @@ type
     x, y, jitter, start, stop: int
     rate, idleRate: float32
     follow: bool             # moves with the figure (the ghost bobs)
-  SparkKind = enum skEmber, skBubble, skPop, skWisp
+  SparkKind = enum skEmber, skBubble, skPop, skWisp, skFly
   Spark = object             # a particle drawn over empty space: no physics, no collisions
     x, y, vx, vy, life, span: float32
     kind: SparkKind
@@ -334,6 +334,8 @@ type
     tips: array[5, (int, int)]
     trackY: float32                                    # tv
     faceLeft, shiftRow, shiftBy, shiftLeft: int
+    pose: int                                          # corgi: which of CorgiArts is up
+    earT, wagT: float32
 
 include figures
 

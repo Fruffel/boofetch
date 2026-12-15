@@ -22,7 +22,7 @@ the platform code, `mise run dist` has to build all four targets.
 | path | what |
 |---|---|
 | `src/boofetch.nim` | CLI, the readout, the fluid sim, rendering, the main loop |
-| `src/figures.nim` | the figures (skull, drum, ghost, tv, eye, demon): art, motion, coloring. Included by boofetch.nim |
+| `src/figures.nim` | the figures (skull, drum, ghost, tv, eye, demon, corgi): art, motion, coloring. Included by boofetch.nim |
 | `src/themes.nim` | the `.theme` format: parser, validator, writer, built-in loading |
 | `themes/*.theme` | the built-in themes, compiled in and validated at build time |
 | `src/sysinfo*.nim` | one system probe per OS, all filling one `SysInfo` |
@@ -36,7 +36,7 @@ the platform code, `mise run dist` has to build all four targets.
 When someone asks for a new theme, this is the whole job:
 
 1. Read [`docs/themes.md`](docs/themes.md).
-2. Pick a figure that fits the idea: `skull`, `drum`, `ghost`, `tv`, `eye` or `demon`.
+2. Pick a figure that fits the idea: `skull`, `drum`, `ghost`, `tv`, `eye`, `demon` or `corgi`.
 3. Write the file. A built-in goes in `themes/NAME.theme`; for the user's own, run
    `bin/boofetch --themes-dir` to find their folder. The quickest start is
    `bin/boofetch -t CLOSEST --new-theme NAME`, which writes a full copy of a theme to edit.

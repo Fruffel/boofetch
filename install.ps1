@@ -3,7 +3,7 @@
 #   irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1 | iex
 #
 # With options, run it as a script block:
-#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1))) -Version v0.3.0
+#   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1))) -Version v0.4.0
 #   & ([scriptblock]::Create((irm https://raw.githubusercontent.com/Fruffel/boofetch/main/install.ps1))) -Uninstall
 #
 # Env: BOOFETCH_INSTALL_DIR (default %LOCALAPPDATA%\Programs\boofetch), BOOFETCH_VERSION (default latest)

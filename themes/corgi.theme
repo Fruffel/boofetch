@@ -1,0 +1,90 @@
+# corgi: a built-in boofetch theme. Format: docs/themes.md
+
+description         = Killer pet. Short legs, long teeth, foaming.
+
+# what haunts the left side, each with its own animation: skull, drum, ghost, tv, eye,
+# demon, corgi
+figure              = corgi
+
+# one character each: between label and value, and next to the heartbeat
+separator           = ∴
+heart               = ♥
+
+# UPTIME reads "4h 12m <awake>"; TERMINAL reads "ghostty <terminal-note>"
+awake               = since its last walk
+terminal-note       = (it bites)
+
+# the labels, 9 characters at most
+label.user          = OWNER
+label.host          = KENNEL
+label.os            = BREED
+label.kernel        = INSTINCT
+label.uptime        = OFF LEASH
+label.packages      = BONES
+label.wm            = PACK
+label.shell         = COLLAR
+label.terminal      = LEASH
+label.cpu           = HUNGER
+label.gpu           = GLARE
+label.gpu2          = 2ND GLARE
+label.gpu3          = 3RD GLARE
+label.display       = WINDOW
+label.memory        = SCENT
+label.disk          = YARD
+label.battery       = ZOOMIES
+label.temperature   = RABIES
+label.pulse         = GROWL
+
+# after the battery percentage: plugged in, on battery, full, anything else
+battery.charging    = fetching
+battery.discharging = panting
+battery.full        = rabid
+battery.idle        = playing dead
+
+# after the CPU temperature (Linux only): under 50°C, under 75°C, hotter
+fever.cold          = cold nose
+fever.warm          = frothing
+fever.hot           = FERAL
+
+# the line at the bottom; one is picked at random. $SOULS = package count, $USER = you
+tagline             = WHO'S A GOOD KERNEL? NOT THIS ONE.
+tagline             = IT ATE YOUR HOMEWORK. AND YOUR /home.
+tagline             = SIT. STAY. SEGFAULT.
+tagline             = $SOULS BONES BURIED IN THE YARD. ONE IS YOURS.
+tagline             = DON'T PET THE DAEMON, $USER
+tagline             = IT DIGS THROUGH /tmp AT NIGHT
+tagline             = ROLL OVER. PLAY DEAD. KILL -9.
+tagline             = THE BARK WAS A WARNING. THE BYTE IS NOT.
+tagline             = SOMETHING IS CHEWING ON YOUR CABLES, $USER
+tagline             = IT WAGS ITS STUMP. IT HAS FOUND ROOT.
+
+# colors, #rrggbb. The dripping title fades from top to bottom; 'wet' is the shine
+# on fresh fluid and drip tips
+color.title-top     = #ffb43c
+color.title-bottom  = #8c2a06
+color.wet           = #ffffe6
+
+# the fluid as it falls, and once it has fully dried
+color.fluid         = #dce68c
+color.fluid-dry     = #3c4014
+
+# the corgi fades from top to bottom; the rim is its lit edge. Keep it dark.
+color.bone-top      = #7a3e18
+color.bone-bottom   = #2a1208
+color.bone-rim      = #b4703a
+
+# the eyes pulse between these
+color.eye-dim       = #7a0a06
+color.eye-bright    = #ff3020
+
+# the readout: labels, the separator glyph, values, and highlights (user@host, bar ends)
+color.label         = #e8822a
+color.separator     = #5a2a0e
+color.value         = #e6d2b4
+color.hot           = #ff4a2a
+
+# what lightning tints everything toward
+color.flash         = #f0e6c8
+
+# how runny the fluid is: 0 is tar, 1 is water
+viscosity           = 0.25

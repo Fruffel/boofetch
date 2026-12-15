@@ -3,6 +3,21 @@
 Each `## vX.Y.Z` section below is published as that release's notes; `scripts/release.sh`
 refuses to publish a tag that has no section here.
 
+## v0.4.0
+
+### Who's a good boy? Not this one. A rabid corgi joins the pack.
+
+#### 🐕 `corgi`, a new theme and a new figure
+- A rabid corgi, side on and snarling, with one glowing eye. It pants (faster while the
+  intro runs), flicks an ear and wiggles its stump now and then.
+- It foams at the mouth. The foam pools pale on the floor and dries to a crust, and flies
+  buzz around its head.
+- The theme speaks dog: OWNER, KENNEL, BONES, LEASH *(it bites)*, ZOOMIES *panting*,
+  RABIES *FERAL*, GROWL. Taglines like `SIT. STAY. SEGFAULT.`
+- The figure works in any theme: `figure = corgi`.
+
+`boofetch -t corgi`, or `theme = corgi` in your config.
+
 ## v0.3.0
 
 ### It got out. boofetch now haunts macOS and Windows, every theme has its own monster, and you can make your own.
