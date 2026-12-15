@@ -8,153 +8,16 @@
 ## ectoplasm, ...) rains on a skull, weeps from its sockets and pools at the bottom.
 ## After the intro it keeps going quietly until you press a key.
 
-import std/[os, posix, strutils, monotimes, times, math, termios]
+import std/[os, strutils, monotimes, times, math]
 from std/unicode import runeLenAt, Rune, add
 from std/terminal import terminalWidth, terminalHeight
+import themes, sysinfo, term
 
 const
-  Version = "0.2.0"
+  Version = "0.3.0"
   IntroFps = 30
   IdleFps = 15
   NoColor = 0xFFFF_FFFF'u32        # "transparent": leave the terminal background
-
-# ───────────────────────────── themes ─────────────────────────────────
-
-type
-  C = tuple[r, g, b: int]
-  FieldId = enum
-    fUser, fHost, fOs, fKernel, fUptime, fPkgs, fWm, fShell, fTerm, fCpu,
-    fGpu1, fGpu2, fGpu3, fDisplay, fMem, fDisk, fBattery, fTemp, fPulse
-  Theme = object
-    name, desc, sep, heart, awake, termNote: string
-    labels: array[FieldId, string]
-    battery: array[4, string]      # charging, discharging, full, otherwise
-    fever: array[3, string]        # < 50°C, < 75°C, hotter
-    taglines: seq[string]
-    titleTop, titleBot, wet, fresh, dry, boneTop, boneBot, boneRim,
-      eyeLo, eyeHi, label, sepC, value, hot, flash: C
-    viscosity: float32             # chance per step that a settled drop creeps sideways
-
-const Themes = [
-  Theme(name: "blood", desc: "80s slasher. The original.",
-    sep: "†", heart: "♥", awake: "without sleep", termNote: "(it's terminal)",
-    labels: [fUser: "VICTIM", fHost: "VESSEL", fOs: "CULT", fKernel: "CURSE",
-      fUptime: "AWAKE", fPkgs: "SOULS", fWm: "DEMON", fShell: "HUSK",
-      fTerm: "TERMINAL", fCpu: "BRAIN", fGpu1: "EYE", fGpu2: "OTHER EYE",
-      fGpu3: "3RD EYE", fDisplay: "GAZE", fMem: "BLOOD", fDisk: "GRAVE",
-      fBattery: "LIFE", fTemp: "FEVER", fPulse: "PULSE"],
-    battery: ["feeding", "bleeding out", "gorged", "dormant"],
-    fever: ["cold as the grave", "feverish", "BURNING"],
-    taglines: @["THE CALL IS COMING FROM INSIDE THE KERNEL", "IT CAME FROM /dev/null",
-      "IN THE TERMINAL, NO ONE CAN HEAR YOU SEGFAULT", "THEY LIVE... IN /proc",
-      "EVERY ZOMBIE PROCESS WAS SOMEONE'S CHILD", "DON'T. RUN. AS. ROOT.",
-      "$SOULS SOULS CLAIMED. ONE MORE WON'T HURT.",
-      "WE'RE ALL OUT OF SWAP DOWN HERE, $USER", "SLEEP IS FOR THE UNPATCHED",
-      "HE WHO READS THE MAN PAGE SHALL NOT RETURN"],
-    titleTop: (236, 30, 42), titleBot: (104, 0, 10), wet: (255, 80, 80),
-    fresh: (196, 10, 26), dry: (70, 2, 9), boneTop: (94, 56, 56), boneBot: (30, 12, 14),
-    boneRim: (150, 92, 90), eyeLo: (110, 0, 14), eyeHi: (255, 18, 24),
-    label: (168, 14, 28), sepC: (80, 10, 16), value: (206, 178, 178), hot: (240, 40, 50),
-    flash: (210, 160, 156), viscosity: 0.4),
-
-  Theme(name: "slime", desc: "Toxic waste, zombies, things in drums.",
-    sep: "☣", heart: "☢", awake: "since the outbreak", termNote: "(no cure)",
-    labels: [fUser: "PATIENT 0", fHost: "HOST", fOs: "STRAIN", fKernel: "MUTATION",
-      fUptime: "INCUBATED", fPkgs: "INFECTED", fWm: "HIVE MIND", fShell: "CARRIER",
-      fTerm: "TERMINAL", fCpu: "BRAAAINS", fGpu1: "EYEBALL", fGpu2: "SPARE EYE",
-      fGpu3: "3RD EYE", fDisplay: "STARE", fMem: "OOZE", fDisk: "SPILL",
-      fBattery: "ROT", fTemp: "GLOW", fPulse: "GROANS"],
-    battery: ["regenerating", "rotting", "fully reanimated", "undead"],
-    fever: ["dormant", "glowing", "MELTDOWN"],
-    taglines: @["THEY'RE COMING TO COMPILE YOU", "BRAAAINS... AND ALSO RAM",
-      "THE OUTBREAK STARTED IN node_modules", "$SOULS INFECTED. NO CURE IN THE REPOS.",
-      "DON'T GET BITTEN BY A DANGLING POINTER", "AIM FOR THE HEAD: kill -9",
-      "DO NOT OPEN THE DRUM, $USER"],
-    titleTop: (160, 255, 70), titleBot: (20, 90, 10), wet: (220, 255, 150),
-    fresh: (110, 220, 30), dry: (26, 64, 8), boneTop: (72, 82, 58), boneBot: (18, 24, 14),
-    boneRim: (130, 150, 100), eyeLo: (40, 110, 0), eyeHi: (190, 255, 60),
-    label: (90, 200, 40), sepC: (34, 76, 16), value: (196, 214, 184), hot: (160, 255, 70),
-    flash: (220, 255, 200), viscosity: 0.22),
-
-  Theme(name: "ectoplasm", desc: "Haunted house. Pale things that flow.",
-    sep: "✧", heart: "♡", awake: "haunting this place", termNote: "(beyond the veil)",
-    labels: [fUser: "MEDIUM", fHost: "MANOR", fOs: "SPIRIT", fKernel: "HEX",
-      fUptime: "HAUNTING", fPkgs: "GHOSTS", fWm: "PRESENCE", fShell: "SHROUD",
-      fTerm: "TERMINAL", fCpu: "PSYCHE", fGpu1: "VISION", fGpu2: "2ND SIGHT",
-      fGpu3: "3RD EYE", fDisplay: "MIRROR", fMem: "ECTOPLASM", fDisk: "CRYPT",
-      fBattery: "AURA", fTemp: "CHILL", fPulse: "HEARTBEAT"],
-    battery: ["manifesting", "fading", "fully possessed", "lingering"],
-    fever: ["icy presence", "lukewarm spirit", "HELLISH"],
-    taglines: @["THERE'S A GHOST IN YOUR SHELL", "I SEE DEAD PROCESSES",
-      "SOMETHING IS WRITING TO YOUR TTY. IT ISN'T YOU.", "DON'T LOOK BEHIND THE CURSOR",
-      "THIS HOUSE HAS $SOULS GHOSTS. ALL OF THEM NEED UPDATES.",
-      "THE CHILL YOU FEEL IS JUST THE FAN, $USER. PROBABLY."],
-    titleTop: (214, 250, 255), titleBot: (40, 110, 160), wet: (240, 255, 255),
-    fresh: (140, 236, 255), dry: (28, 58, 90), boneTop: (72, 82, 100), boneBot: (16, 20, 32),
-    boneRim: (140, 160, 190), eyeLo: (60, 160, 200), eyeHi: (220, 255, 255),
-    label: (96, 186, 226), sepC: (30, 62, 84), value: (204, 218, 228), hot: (170, 240, 255),
-    flash: (230, 245, 255), viscosity: 0.75),
-
-  Theme(name: "vhs", desc: "Video nasty. Neon, tape hiss, banned in 14 distros.",
-    sep: "▶", heart: "●", awake: "and still rolling", termNote: "(rated X)",
-    labels: [fUser: "STARRING", fHost: "FILMED ON", fOs: "STUDIO", fKernel: "CUT",
-      fUptime: "RUNTIME", fPkgs: "CAST", fWm: "VFX", fShell: "SCRIPT",
-      fTerm: "TERMINAL", fCpu: "SYNTH", fGpu1: "SCREEN", fGpu2: "SCREEN 2",
-      fGpu3: "SCREEN 3", fDisplay: "FORMAT", fMem: "TAPE", fDisk: "ARCHIVE",
-      fBattery: "POWER", fTemp: "HEAT", fPulse: "TRACKING"],
-    battery: ["rewinding", "playing", "fully rewound", "paused"],
-    fever: ["cool", "overheating VCR", "TAPE MELTING"],
-    taglines: @["BE KIND. REWIND YOUR GIT HISTORY.", "UNRATED DIRECTOR'S CUT, NOW WITH MORE SEGFAULTS",
-      "BANNED IN 14 DISTROS", "STRAIGHT TO VHS SINCE 1987",
-      "TRACKING... TRACKING... PERMISSION DENIED", "A $USER PRODUCTION",
-      "$SOULS EXTRAS. NONE OF THEM GOT PAID."],
-    titleTop: (255, 90, 210), titleBot: (90, 20, 170), wet: (120, 240, 255),
-    fresh: (255, 40, 170), dry: (60, 10, 72), boneTop: (82, 52, 104), boneBot: (20, 10, 34),
-    boneRim: (150, 110, 190), eyeLo: (20, 120, 170), eyeHi: (90, 250, 255),
-    label: (224, 56, 176), sepC: (84, 30, 116), value: (212, 192, 232), hot: (80, 236, 255),
-    flash: (255, 220, 255), viscosity: 0.5),
-
-  Theme(name: "eldritch", desc: "Cosmic horror. Purple ichor, too many eyes.",
-    sep: "◉", heart: "◈", awake: "of dreaming", termNote: "(it's terminal)",
-    labels: [fUser: "CULTIST", fHost: "SHRINE", fOs: "FAITH", fKernel: "SIGIL",
-      fUptime: "DREAMING", fPkgs: "TOMES", fWm: "OLD GOD", fShell: "VESSEL",
-      fTerm: "TERMINAL", fCpu: "MIND", fGpu1: "EYE", fGpu2: "MANY EYES",
-      fGpu3: "MORE EYES", fDisplay: "ABYSS", fMem: "ICHOR", fDisk: "THE DEEP",
-      fBattery: "SANITY", fTemp: "FERVOR", fPulse: "CHANT"],
-    battery: ["returning", "slipping", "intact (for now)", "suspended"],
-    fever: ["cold stars", "fevered dreams", "THE STARS ARE RIGHT"],
-    taglines: @["THAT IS NOT DEAD WHICH CAN ETERNAL IDLE", "THE KERNEL DREAMS. DO NOT WAKE IT.",
-      "$SOULS TOMES. NONE OF THEM IS THE MAN PAGE YOU NEED.", "IA! IA! sudo pacman -Syu!",
-      "YOUR SANITY CHECK FAILED", "IT HAS SEEN YOUR DOTFILES, $USER"],
-    titleTop: (196, 150, 255), titleBot: (50, 10, 110), wet: (230, 210, 255),
-    fresh: (150, 60, 255), dry: (30, 8, 60), boneTop: (64, 52, 84), boneBot: (14, 10, 26),
-    boneRim: (130, 110, 170), eyeLo: (120, 160, 20), eyeHi: (230, 255, 90),
-    label: (146, 84, 236), sepC: (52, 26, 92), value: (204, 192, 224), hot: (220, 255, 110),
-    flash: (240, 230, 255), viscosity: 0.35),
-
-  Theme(name: "inferno", desc: "Hellfire. Lava that cools as it pools.",
-    sep: "♨", heart: "♥", awake: "in the fire", termNote: "(it's terminal)",
-    labels: [fUser: "SINNER", fHost: "PIT", fOs: "CIRCLE", fKernel: "PACT",
-      fUptime: "BURNING", fPkgs: "DAMNED", fWm: "OVERLORD", fShell: "TORMENT",
-      fTerm: "TERMINAL", fCpu: "FURNACE", fGpu1: "EYE", fGpu2: "OTHER EYE",
-      fGpu3: "3RD EYE", fDisplay: "GLARE", fMem: "MAGMA", fDisk: "ASHES",
-      fBattery: "SOUL", fTemp: "HEAT", fPulse: "PULSE"],
-    battery: ["stoking", "smoldering", "ablaze", "embers"],
-    fever: ["lukewarm (hell is disappointed)", "toasty", "HELLFIRE"],
-    taglines: @["THE ROAD TO PROD IS PAVED WITH GOOD INTENTIONS",
-      "ABANDON ALL HOPE, YE WHO git push --force", "$SOULS DAMNED. THE PIT HAS ROOM.",
-      "IT'S NOT A BUG. IT'S ETERNAL PUNISHMENT.", "HELL IS OTHER PEOPLE'S CODE",
-      "YOUR SEAT IS WARM, $USER"],
-    titleTop: (255, 224, 96), titleBot: (190, 30, 0), wet: (255, 250, 200),
-    fresh: (255, 168, 36), dry: (80, 8, 0), boneTop: (72, 46, 36), boneBot: (20, 10, 8),
-    boneRim: (150, 96, 60), eyeLo: (160, 40, 0), eyeHi: (255, 230, 80),
-    label: (240, 110, 20), sepC: (100, 30, 0), value: (232, 204, 172), hot: (255, 204, 60),
-    flash: (255, 240, 200), viscosity: 0.3)]
-
-proc findTheme(name: string): int =
-  for i, t in Themes:
-    if t.name == name.toLowerAscii: return i
-  -1
 
 # ───────────────────────────── tiny PRNG ──────────────────────────────
 
@@ -210,59 +73,10 @@ proc bgDef() =
   if curBg != -1: buf.add "\e[49m"; curBg = -1
 
 proc flushBuf() =
-  var off = 0
-  while off < buf.len:
-    let n = posix.write(1, addr buf[off], buf.len - off)
-    if n <= 0:
-      if errno == EINTR: continue
-      break
-    off += n
+  if buf.len > 0: writeAll(addr buf[0], buf.len)
   buf.setLen(0)
 
-# ───────────────────────────── system probes ──────────────────────────
-
-proc readSmall(path: string; cap = 4096): string =
-  let fd = posix.open(path.cstring, O_RDONLY)
-  if fd < 0: return ""
-  result = newString(cap)
-  var n = 0
-  while n < cap:
-    let r = posix.read(fd, addr result[n], cap - n)
-    if r <= 0: break
-    n += r
-  discard posix.close(fd)
-  result.setLen(n)
-
-proc line1(path: string): string =
-  let s = readSmall(path, 256)
-  let i = s.find('\n')
-  (if i < 0: s else: s[0 ..< i]).strip()
-
-proc keyVal(text, key: string): string =
-  ## `KEY=value` or `key : value` lookup in a small text blob.
-  var i = 0
-  while i < text.len:
-    var e = text.find('\n', i)
-    if e < 0: e = text.len
-    if e - i > key.len and text.continuesWith(key, i):
-      let v = text[i + key.len ..< e].strip(chars = {' ', '\t', ':', '='})
-      return v.strip(chars = {'"', '\''})
-    i = e + 1
-
-proc countDirs(path: string): int =
-  for kind, _ in walkDir(path, relative = true):
-    if kind in {pcDir, pcLinkToDir}: inc result
-
-proc procStat(pid: int): (string, int) =
-  ## (comm, ppid) of a process.
-  let s = readSmall("/proc/" & $pid & "/stat", 512)
-  let a = s.find('('); let b = s.rfind(')')
-  if a < 0 or b < 0: return ("", 0)
-  let rest = s[b + 2 .. ^1].split(' ')
-  (s[a + 1 ..< b], (if rest.len > 1: parseInt(rest[1]) else: 0))
-
-proc parseNum(s: string): float =
-  try: parseFloat(s.strip.split(' ')[0]) except ValueError: 0.0
+# ───────────────────────────── the readout ────────────────────────────
 
 type
   Kind = enum kText, kBar, kPulse
@@ -272,7 +86,6 @@ type
     pct: float32
     hot: bool
 
-proc gib(kb: float): float = kb / 1048576.0
 proc f1(x: float): string = formatFloat(x, ffDecimal, 1)
 
 proc fmtUptime(sec: int; suffix: string): string =
@@ -283,184 +96,35 @@ proc fmtUptime(sec: int; suffix: string): string =
   if d > 0 or h > 0: result.add $h & "h "
   result.add $m & "m " & suffix
 
-proc gather(th: Theme; user: var string; souls, bpm: var int): seq[Field] =
-  var u: Utsname
-  discard uname(u)
-  let host = $cast[cstring](addr u.nodename[0])
-  let kernel = $cast[cstring](addr u.release[0])
-  user = getEnv("USER", "victim")
-
-  # OS + desktop + shell + terminal (versions come from the pacman db scan)
-  let osr = readSmall("/etc/os-release")
-  var osName = osr.keyVal("PRETTY_NAME")
-  if osName.len == 0: osName = osr.keyVal("NAME")
-  if osName.len == 0: osName = "Linux"
-  let osId = osr.keyVal("ID")
-
-  var wm = getEnv("XDG_CURRENT_DESKTOP", getEnv("DESKTOP_SESSION"))
-  if ':' in wm: wm = wm.split(':')[^1]
-  let wayland = getEnv("WAYLAND_DISPLAY").len > 0 or getEnv("XDG_SESSION_TYPE") == "wayland"
-  let shell = getEnv("SHELL", "sh").extractFilename
-
-  var term = getEnv("TERM_PROGRAM")
-  if term.len == 0:
-    var (comm, pid) = procStat(getppid().int)
-    for _ in 0 .. 6:
-      (comm, pid) = procStat(pid)
-      if comm notin ["bash", "zsh", "fish", "sh", "dash", "nu", "sudo", "su",
-                     "doas", "login", "script", "tmux: server", "boofetch", "boo"]: break
-    term = if comm.len > 0: comm else: getEnv("TERM", "tty")
-
-  # one pass over the pacman db: count souls and steal versions on the way
-  let wanted = [osId, wm.toLowerAscii, shell, term.toLowerAscii]
-  var versions: array[4, string]
-  var pacman = 0
-  for kind, name in walkDir("/var/lib/pacman/local", relative = true):
-    if kind != pcDir: continue
-    inc pacman
-    let r = name.rfind('-')
-    if r <= 0: continue
-    let v = name.rfind('-', last = r - 1)
-    if v <= 0: continue
-    for k in 0 .. wanted.high:
-      if wanted[k].len > 0 and v == wanted[k].len and name.startsWith(wanted[k]):
-        versions[k] = name[v + 1 ..< r]
-  if versions[0].len > 0: osName.add " " & versions[0]
-  if versions[1].len > 0: wm.add " " & versions[1]
-  if wayland and wm.len > 0: wm.add " (Wayland)"
-  var shellS = shell
-  if versions[2].len > 0: shellS.add " " & versions[2]
-  var termS = term
-  if versions[3].len > 0: termS.add " " & versions[3]
-
-  var flat = 0
-  for base in ["/var/lib/flatpak", getHomeDir() / ".local/share/flatpak"]:
-    flat += countDirs(base / "app") + countDirs(base / "runtime")
-  let brew = countDirs("/home/linuxbrew/.linuxbrew/Cellar")
-  souls = pacman + flat + brew
-  var pk: seq[string]
-  if pacman > 0: pk.add $pacman & " pacman"
-  if flat > 0: pk.add $flat & " flatpak"
-  if brew > 0: pk.add $brew & " brew"
-  if pk.len == 0: pk.add "none... yet"
-
-  # hardware
-  var vessel = line1("/sys/class/dmi/id/product_version")
-  if vessel.len < 4 or vessel.toLowerAscii in ["none", "to be filled by o.e.m.", "default string"]:
-    vessel = line1("/sys/class/dmi/id/sys_vendor") & " " & line1("/sys/class/dmi/id/product_name")
-  vessel = vessel.strip()
-
-  var cpu = readSmall("/proc/cpuinfo", 2048).keyVal("model name")
-  for junk in ["(R)", "(TM)", "(tm)", " CPU", " Processor"]: cpu = cpu.replace(junk, "")
-  if "@" in cpu: cpu = cpu.split('@')[0]
-  cpu = cpu.splitWhitespace.join(" ")
-  cpu.add " (" & $sysconf(SC_NPROCESSORS_ONLN) & ")"
-  let khz = parseNum(line1("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq"))
-  if khz > 0: cpu.add " @ " & formatFloat(khz / 1e6, ffDecimal, 2) & " GHz"
-
-  # GPUs: pci ids from sysfs, names from hwdata in a single streamed pass
-  var gpuIds: seq[(string, string)]
-  for n in 0 .. 7:
-    let d = "/sys/class/drm/card" & $n & "/device/"
-    let ven = line1(d & "vendor")
-    let dev = line1(d & "device")
-    if ven.len < 6 or dev.len < 6: continue
-    gpuIds.add (ven[2 .. ^1].toLowerAscii, dev[2 .. ^1].toLowerAscii)
-  var gpuNames = newSeq[string](gpuIds.len)
-  if gpuIds.len > 0 and fileExists("/usr/share/hwdata/pci.ids"):
-    var vend = ""
-    var left = gpuIds.len
-    for ln in lines("/usr/share/hwdata/pci.ids"):
-      if ln.len < 6 or ln[0] == '#': continue
-      if ln[0] != '\t':
-        vend = ln[0 .. 3]
-      elif ln[1] != '\t':
-        for k, (v, d) in gpuIds:
-          if gpuNames[k].len == 0 and v == vend and ln.continuesWith(d, 1):
-            var nm = ln[6 .. ^1].strip()
-            let a = nm.find('['); let b = nm.rfind(']')
-            if a >= 0 and b > a: nm = nm[a + 1 ..< b]
-            gpuNames[k] = nm
-            dec left
-        if left == 0: break
-  for k, (v, d) in gpuIds:
-    let brand = case v
-      of "10de": "NVIDIA "
-      of "8086": "Intel "
-      of "1002": "AMD "
-      else: ""
-    gpuNames[k] = brand & (if gpuNames[k].len > 0: gpuNames[k] else: v & ":" & d)
-
-  var screens: seq[string]
-  for kind, name in walkDir("/sys/class/drm", relative = true):
-    if '-' in name and name.startsWith("card") and
-       line1("/sys/class/drm" / name / "status") == "connected":
-      let m = line1("/sys/class/drm" / name / "modes")
-      if m.len > 0: screens.add m
-
-  let mi = readSmall("/proc/meminfo", 1024)
-  let memT = max(1.0, parseNum(mi.keyVal("MemTotal")))
-  let memA = parseNum(mi.keyVal("MemAvailable"))
-  let memPct = float32((memT - memA) / memT)
-
-  var st: Statvfs
-  var diskS = ""
-  var diskPct = 0'f32
-  if statvfs("/", st) == 0 and st.f_blocks > 0:
-    let gb = float(st.f_frsize) / 1073741824.0
-    let total = float(st.f_blocks) * gb
-    let free = float(st.f_bavail) * gb
-    let used = total - float(st.f_bfree) * gb
-    diskPct = float32(used / max(1e-9, used + free))
-    diskS = $int(used.round) & " / " & $int(total.round) & " GiB  " & $int(diskPct * 100) & "%"
-
-  var life = ""
-  for n in 0 .. 3:
-    let cap = line1("/sys/class/power_supply/BAT" & $n & "/capacity")
-    if cap.len == 0: continue
-    let mood = case line1("/sys/class/power_supply/BAT" & $n & "/status")
-      of "Charging": th.battery[0]
-      of "Discharging": th.battery[1]
-      of "Full": th.battery[2]
-      else: th.battery[3]
-    life = cap & "% " & mood
-    break
-
-  var fever = ""
-  var best = 99
-  for n in 0 .. 15:
-    let h = "/sys/class/hwmon/hwmon" & $n & "/"
-    let rank = ["coretemp", "k10temp", "zenpower", "cpu_thermal", "acpitz"].find(line1(h & "name"))
-    if rank < 0 or rank >= best: continue
-    let t = parseNum(line1(h & "temp1_input"))
-    if t <= 0: continue
-    best = rank
-    let c = int(t) div 1000
-    fever = $c & "°C " & (if c < 50: th.fever[0] elif c < 75: th.fever[1] else: th.fever[2])
-
-  bpm = clamp(58 + int(parseNum(readSmall("/proc/loadavg", 64)) * 9), 50, 190)
-  let up = int(parseNum(readSmall("/proc/uptime", 64)))
-
+proc buildFields(th: Theme; si: SysInfo; bpm: int): seq[Field] =
+  ## The machine's facts, in the theme's voice.
   template add(id: FieldId; v: string; k = kText; p = 0'f32; h = false) =
     if v.len > 0: result.add Field(label: th.labels[id], value: v, kind: k, pct: p, hot: h)
 
-  add fUser, user & "@" & host, h = true
-  add fHost, vessel
-  add fOs, osName
-  add fKernel, "Linux " & kernel
-  add fUptime, fmtUptime(up, th.awake)
-  add fPkgs, pk.join(" · ")
-  add fWm, wm
-  add fShell, shellS
-  add fTerm, termS & " " & th.termNote
-  add fCpu, cpu
-  for k, g in gpuNames: add FieldId(ord(fGpu1) + min(k, 2)), g
-  add fDisplay, screens.join(", ")
-  add fMem, f1(gib(memT - memA)) & " / " & f1(gib(memT)) & " GiB  " &
-            $int(memPct * 100) & "%", kBar, memPct
-  if diskS.len > 0: add fDisk, diskS, kBar, diskPct
-  add fBattery, life
-  add fTemp, fever
+  add fUser, si.user & "@" & si.host, h = true
+  add fHost, si.vessel
+  add fOs, si.os
+  add fKernel, si.kernel
+  add fUptime, fmtUptime(si.uptime, th.awake)
+  add fPkgs, (if si.pkgs.len > 0: si.pkgs.join(" · ") else: "none... yet")
+  add fWm, si.wm
+  add fShell, si.shell
+  add fTerm, si.term & " " & th.termNote
+  add fCpu, si.cpu
+  for k, g in si.gpus: add FieldId(ord(fGpu1) + min(k, 2)), g
+  add fDisplay, si.screens.join(", ")
+  if si.memTotal > 0:
+    let pct = float32(si.memUsed / si.memTotal)
+    add fMem, f1(si.memUsed) & " / " & f1(si.memTotal) & " GiB  " & $int(pct * 100) & "%", kBar, pct
+  if si.diskTotal > 0:
+    let pct = float32(si.diskUsed / si.diskTotal)
+    add fDisk, $int(si.diskUsed.round) & " / " & $int(si.diskTotal.round) & " GiB  " &
+               $int(pct * 100) & "%", kBar, pct
+  if si.battery >= 0:
+    add fBattery, $si.battery & "% " & th.battery[ord(si.power)]
+  if si.tempC > 0:
+    add fTemp, $si.tempC & "°C " &
+      (if si.tempC < 50: th.fever[0] elif si.tempC < 75: th.fever[1] else: th.fever[2])
   add fPulse, $bpm & " BPM", kPulse
 
 # ───────────────────────────── the fluid canvas ───────────────────────
@@ -951,45 +615,17 @@ proc compose(s: var Scene; first: bool) =
 
 # ───────────────────────────── terminal plumbing ──────────────────────
 
-var
-  origTio: Termios
-  rawOn = false
-  gotWinch = false
-
-proc rawMode() =
-  if tcGetAttr(0, addr origTio) != 0: return
-  var t = origTio
-  t.c_lflag = t.c_lflag and not (ICANON or ECHO)
-  t.c_cc[VMIN] = 0.char
-  t.c_cc[VTIME] = 0.char
-  rawOn = tcSetAttr(0, TCSANOW, addr t) == 0
-
-proc cookedMode() =
-  if rawOn:
-    discard tcSetAttr(0, TCSANOW, addr origTio)
-    rawOn = false
-
-proc keyWithin(ms: int): int =
-  ## Wait up to `ms` for a keypress and swallow it: 1 key, 0 timeout, -1 stdin closed.
-  var p = TPollfd(fd: 0, events: POLLIN)
-  if poll(addr p, 1, ms.cint) > 0:
-    if (p.revents and POLLIN) == 0: return -1
-    var junk: array[64, char]
-    return if posix.read(0, addr junk[0], junk.len) > 0: 1 else: -1
-
 proc onInterrupt() {.noconv.} =
-  cookedMode()
+  termRestore()
   const bye = "\e[0m\e[?25h"
-  discard posix.write(1, bye.cstring, bye.len)
+  writeAll(bye.cstring, bye.len)
   quit(130)
-
-var SIGWINCH {.importc, header: "<signal.h>".}: cint
-proc onWinch(sig: cint) {.noconv.} = gotWinch = true
 
 # ───────────────────────────── main ───────────────────────────────────
 
 proc configPath(): string =
-  getEnv("XDG_CONFIG_HOME", getHomeDir() / ".config") / "boofetch" / "config"
+  ## ~/.config/boofetch/config, or %APPDATA%\boofetch\config on Windows.
+  getConfigDir() / "boofetch" / "config"
 
 proc usage() =
   var names: seq[string]
@@ -1026,15 +662,18 @@ proc showThemes(current: int) =
 
 proc main() =
   var
-    animate = isatty(1) == 1
+    animate = false
     idleOn = true
     secs = 2.8
     themeName = "blood"
     title = "BOOFETCH"
     listThemes = false
 
+  termInit()
+  animate = stdoutIsTty()
   # config file, then environment, then flags
-  for raw in readSmall(configPath()).splitLines:
+  let cfg = try: readFile(configPath()) except IOError, OSError: ""
+  for raw in cfg.splitLines:
     let ln = raw.split('#')[0]
     let eq = ln.find('=')
     if eq < 0: continue
@@ -1066,22 +705,23 @@ proc main() =
     else: usage(); quit(2)
     inc i
 
-  rngState = uint32(getMonoTime().ticks and 0x7FFF_FFFF) xor uint32(getpid()) or 1
+  var stackAddr: int
+  rngState = uint32(getMonoTime().ticks and 0x7FFF_FFFF) xor uint32(cast[uint](addr stackAddr) shr 4) or 1
   var ti = if themeName.toLowerAscii == "random": rndi(Themes.len) else: findTheme(themeName)
   if ti < 0:
     stderr.writeLine "boofetch: no theme called '" & themeName & "' (try --themes)"
     ti = 0
-  if listThemes: showThemes(ti); return
+  if listThemes: (showThemes(ti); termRestore(); return)
   let th = Themes[ti]
   title = title.toUpperAscii
   if title.len == 0: title = "BOOFETCH"
 
-  var user: string
-  var souls, bpm: int
-  let fields = gather(th, user, souls, bpm)
+  let si = probe()
+  let bpm = if si.load >= 0: clamp(58 + int(si.load * 9), 50, 190) else: 66
+  let fields = buildFields(th, si, bpm)
   let frames = int(secs * IntroFps)
   let width = if animate: terminalWidth() else: 100
-  var s = newScene(th, title, fields, user, souls, bpm, width, frames)
+  var s = newScene(th, title, fields, si.user, si.souls, bpm, width, frames)
 
   if animate and terminalHeight() <= s.lines: animate = false   # no room to animate in place
 
@@ -1091,13 +731,14 @@ proc main() =
     s.flash = 0; s.done = true
     s.compose(first = true)
     flushBuf()
+    termRestore()
     return
 
-  var keys = isatty(0) == 1
+  var keys = stdinIsTty()
   if not keys: idleOn = false                   # nobody could stop it
   if keys: rawMode()
   setControlCHook(onInterrupt)
-  discard signal(SIGWINCH, onWinch)
+  installResizeHandler()
   buf.add "\e[?25l"
   for _ in 0 ..< s.lines: buf.add '\n'
   buf.add "\e["; buf.addInt(s.lines); buf.add 'A'
@@ -1114,7 +755,7 @@ proc main() =
     if last: (s.flash = 0; s.done = true)
     s.compose(first = f == 0)
     flushBuf()
-    if last or gotWinch: break
+    if last or resized(): break
     inc f
     next = next + initDuration(nanoseconds = 1_000_000_000 div fps)
     let wait = max(0, int((next - getMonoTime()).inMilliseconds))
@@ -1129,9 +770,9 @@ proc main() =
       idleOn = false
       if f >= frames: (s.flash = 0; s.done = true; s.compose(false); flushBuf(); break)
     if not keys: sleep(wait)
-  cookedMode()
   buf.add "\e[0m\e[?25h"
   flushBuf()
+  termRestore()
 
 when isMainModule:
   main()

@@ -2,8 +2,12 @@
 nim = "2.4.4"
 
 [tasks.build]
-description = "Build the static, stripped release binary into bin/"
+description = "Build the release binary for this machine into bin/"
 run = "nim c --hints:off src/boofetch.nim"
+
+[tasks.build-windows]
+description = "Cross-compile bin/boofetch.exe (needs x86_64-w64-mingw32-gcc)"
+run = "nim c --hints:off -d:mingw --cpu:amd64 -o:bin/boofetch.exe src/boofetch.nim"
 
 [tasks.run]
 description = "Build and haunt"
